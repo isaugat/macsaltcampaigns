@@ -1,4 +1,4 @@
-/** Gmail SMTP sender for one-time account codes in a Cloudflare Worker. */
+/** Gmail SMTP sender for account codes and creator updates in a Cloudflare Worker. */
 
 export const VERIFICATION_SENDER = 'macsaltcampaign@gmail.com';
 const SMTP_HOST = 'smtp.gmail.com';
@@ -21,25 +21,82 @@ function validAddress(address) {
     && /^[^\s\x00-\x1f\x7f<>@]+@[^\s\x00-\x1f\x7f<>@]+\.[^\s\x00-\x1f\x7f<>@]+$/.test(address);
 }
 
-export function buildVerificationMessage({ recipient, code, purpose, sender = VERIFICATION_SENDER }) {
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const wrap = value => base64(value).match(/.{1,76}/g).join('\r\n');
+const header = value => /^[\x20-\x7e]*$/.test(value) ? value : `=?UTF-8?B?${base64(value)}?=`;
+
+/** One branded email in the site's pink design, as inline-styled tables that email apps keep. */
+export function brandedHtml({ preheader, eyebrow, headline, intro, block = '', note = '', cta, why, hero = '#FF5C7A' }) {
+  const font = "font-family:Inter,'Helvetica Neue',Arial,sans-serif";
+  const button = cta ? `<tr><td style="padding:0 32px 24px"><a href="${esc(cta.url)}" style="display:inline-block;padding:14px 24px;border-radius:999px;background:#15131A;color:#FFFFFF;${font};font-size:15px;font-weight:600;text-decoration:none">${esc(cta.label)} &rarr;</a></td></tr>` : '';
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(headline)}</title></head>
+<body style="margin:0;padding:0;background:#F7F5F0"><div style="display:none;max-height:0;overflow:hidden">${esc(preheader)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F7F5F0"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#FFFFFF;border-radius:28px">
+<tr><td style="padding:24px 32px 16px;${font};font-size:20px;font-weight:800;color:#15131A">mac salt <span style="font-size:10px;letter-spacing:3px;color:#B8304F">CAMPAIGN</span></td></tr>
+<tr><td style="padding:0 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${hero};border-radius:22px"><tr><td style="padding:26px 28px;${font};color:#15131A">
+<div style="font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase">${esc(eyebrow)}</div>
+<div style="margin-top:8px;font-size:36px;line-height:1;font-weight:800;letter-spacing:-1px;text-transform:uppercase">${esc(headline)}</div></td></tr></table></td></tr>
+<tr><td style="padding:24px 32px 20px;${font};font-size:16px;line-height:1.6;color:#3D3A44">${esc(intro)}</td></tr>
+${block ? `<tr><td style="padding:0 32px 24px">${block}</td></tr>` : ''}${button}
+${note ? `<tr><td style="padding:0 32px 28px;${font};font-size:14px;line-height:1.55;color:#5C5865">${esc(note)}</td></tr>` : ''}
+</table>
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px"><tr><td style="padding:18px 12px;${font};font-size:13px;line-height:1.55;color:#5C5865">${esc(why)} Questions? Reply to this email or write to <a href="mailto:macsaltcampaign@gmail.com" style="color:#B8304F">macsaltcampaign@gmail.com</a>.</td></tr></table>
+</td></tr></table></body></html>`;
+}
+
+const box = (inner, style = 'background:#FBF9F6') => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="${style};border-radius:18px"><tr><td style="padding:18px 20px;font-family:Inter,Arial,sans-serif;color:#15131A">${inner}</td></tr></table>`;
+const codeBox = code => box(`<div style="text-align:center;font-size:12px;font-weight:600;letter-spacing:2px;color:#B8304F">YOUR CODE</div><div style="text-align:center;margin:6px 0;font-size:44px;font-weight:800;letter-spacing:8px">${esc(code)}</div><div style="text-align:center;font-size:14px;color:#5C5865">Expires in 10 minutes &middot; works once</div>`, 'background:#FFF1F3;border:2px dashed #FFC2CC');
+const factRows = rows => box(rows.map(([k, v]) => `<div style="padding:8px 0;font-size:14px"><span style="color:#5C5865">${esc(k)}</span><br><strong style="font-size:15px">${esc(v)}</strong></div>`).join(''));
+
+const CODE_EMAILS = {
+  verify_email: { eyebrow: 'Almost there', headline: 'One code and you’re in.', intro: 'Enter this code on the signup page to verify your email and open your dashboard.', note: 'Didn’t sign up? You can ignore this email. No account is created until the code is entered.', why: 'You’re getting this because someone signed up with this email.' },
+  reset_access: { eyebrow: 'Forgot your password?', headline: 'Let’s get you back in.', intro: 'Enter this code on the reset page, then choose a new password of at least 15 characters.', note: 'Didn’t ask for this? Your password hasn’t changed and you can ignore this email. After a reset, every device is signed out.', why: 'You’re getting this because a password reset was requested for this email.', hero: '#FFC2CC' },
+};
+
+/** Email for a clip review decision. `site` is the site's origin, used for the dashboard link. */
+export function clipDecisionEmail({ approved, name, clipTitle, campaign, feedback, site }) {
+  const cta = { label: approved ? 'View my clips' : 'Revise and resubmit', url: `${site}/dashboard.html#clips` };
+  const hi = name ? `Hi ${name}, ` : '';
+  return approved ? {
+    subject: `Your clip for ${campaign} is approved`,
+    text: `${hi}your clip "${clipTitle}" for ${campaign} passed review. Its verified views now count towards your earnings.\n\nKeep the clip public. Earnings update on your dashboard as views are verified.\n\n${cta.url}\n`,
+    html: brandedHtml({ preheader: 'It now counts towards your earnings.', eyebrow: 'Clip approved', headline: 'Your clip is in.', intro: `${hi}your clip passed review, and its verified views now earn at the campaign rate.`, block: factRows([['Campaign', campaign], ['Clip', clipTitle]]), cta, note: 'Keep the clip public. Earnings update on your dashboard as views are verified.', why: 'You’re getting this because you have a Mac Salt Campaign account.' }),
+  } : {
+    subject: `Your clip for ${campaign} wasn’t approved yet`,
+    text: `${hi}your clip "${clipTitle}" for ${campaign} wasn't approved yet.\n\nFeedback from our team:\n${feedback}\n\nPost the revised clip, then submit its new link from your dashboard:\n${cta.url}\n`,
+    html: brandedHtml({ preheader: 'Fix it and resubmit from your dashboard.', eyebrow: 'A quick fix needed', headline: 'Almost there.', hero: '#FFC2CC', intro: `${hi}your clip for ${campaign} wasn’t approved yet. Here’s what to change:`, block: box(`<div style="font-size:12px;font-weight:600;letter-spacing:2px;color:#B8304F">FEEDBACK FROM OUR TEAM</div><div style="margin-top:6px;font-size:15px;line-height:1.55;white-space:pre-line">${esc(feedback)}</div>`), cta, note: 'Post the revised clip, then submit its new link. Views count once it’s approved.', why: 'You’re getting this because you have a Mac Salt Campaign account.' }),
+  };
+}
+
+/** A complete message with a plain-text part and a branded HTML part. */
+export function buildMessage({ recipient, sender = VERIFICATION_SENDER, subject, text, html }) {
   if (!validAddress(recipient)) throw new Error('Invalid recipient address');
   if (!validAddress(sender)) throw new Error('Invalid sender address');
-  if (!/^\d{6}$/.test(code)) throw new Error('Verification code must be six digits');
-  if (!Object.hasOwn(SUBJECTS, purpose)) throw new Error('Invalid verification purpose');
-
-  const body = `Your Mac Salt Campaign code is ${code}.\n\nIt expires in 10 minutes. If you did not request it, you can ignore this email.\n`;
-  const encodedBody = base64(body).match(/.{1,76}/g).join('\r\n');
+  if (typeof subject !== 'string' || !subject || /[\r\n]/.test(subject)) throw new Error('Invalid subject');
+  const boundary = `msc-${crypto.randomUUID()}`;
+  const part = (type, body) => [`--${boundary}`, `Content-Type: ${type}; charset=UTF-8`, 'Content-Transfer-Encoding: base64', '', wrap(body)].join('\r\n');
   return [
     `From: Mac Salt Campaign <${sender}>`,
     `To: <${recipient}>`,
-    `Subject: ${SUBJECTS[purpose]}`,
+    `Subject: ${header(subject)}`,
     'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset=UTF-8',
-    'Content-Transfer-Encoding: base64',
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
     'Auto-Submitted: auto-generated',
     '',
-    encodedBody,
+    part('text/plain', text),
+    part('text/html', html),
+    `--${boundary}--`,
   ].join('\r\n') + '\r\n';
+}
+
+export function buildVerificationMessage({ recipient, code, purpose, sender = VERIFICATION_SENDER }) {
+  if (!/^\d{6}$/.test(code)) throw new Error('Verification code must be six digits');
+  if (!Object.hasOwn(SUBJECTS, purpose)) throw new Error('Invalid verification purpose');
+  const copy = CODE_EMAILS[purpose];
+  return buildMessage({ recipient, sender, subject: SUBJECTS[purpose],
+    text: `Your Mac Salt Campaign code is ${code}.\n\nIt expires in 10 minutes. If you did not request it, you can ignore this email.\n`,
+    html: brandedHtml({ ...copy, preheader: `Your code expires in 10 minutes.`, block: codeBox(code) }) });
 }
 
 function deadline(promise, label) {
@@ -58,7 +115,15 @@ function deadline(promise, label) {
  */
 // sender can be overridden per deployment (SMTP_SENDER) while the official inbox is not ready.
 export async function sendVerificationEmail({ recipient, code, purpose, smtpAppPassword, connectSocket, sender = VERIFICATION_SENDER }) {
-  const message = buildVerificationMessage({ recipient, code, purpose, sender });
+  return deliver(buildVerificationMessage({ recipient, code, purpose, sender }), { recipient, sender, smtpAppPassword, connectSocket });
+}
+
+/** Sends any `{ subject, text, html }` email through the same Gmail SMTP account. */
+export async function sendEmail({ recipient, subject, text, html, smtpAppPassword, connectSocket, sender = VERIFICATION_SENDER }) {
+  return deliver(buildMessage({ recipient, sender, subject, text, html }), { recipient, sender, smtpAppPassword, connectSocket });
+}
+
+async function deliver(message, { recipient, sender, smtpAppPassword, connectSocket }) {
   if (typeof smtpAppPassword !== 'string' || !smtpAppPassword.trim()) {
     throw new Error('SMTP app password is not configured');
   }

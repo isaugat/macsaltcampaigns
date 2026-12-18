@@ -65,7 +65,8 @@ function smtp() {
 }
 
 function codeFrom(message) {
-  const encoded = message.split('\r\n\r\n')[1].replace(/\r\n\.\r\n$/, '').replace(/\r\n/g, '');
+  // The plain-text part is the first base64 block after the multipart boundary.
+  const encoded = message.split(/\r\n--msc-[^\r]+\r\n/)[1].split('\r\n\r\n')[1].replace(/\r\n/g, '');
   return Buffer.from(encoded, 'base64').toString().match(/\b\d{6}\b/)[0];
 }
 

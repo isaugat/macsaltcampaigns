@@ -90,7 +90,7 @@ async function handle(request, response) {
     const body = ['POST', 'PUT', 'PATCH'].includes(request.method) ? await readBody(request) : undefined;
     const webRequest = new Request(url, { method: request.method,
       headers: request.headers, ...(body ? { body } : {}) });
-    const env = { DB, ...secrets, OWNER_EMAIL: ownerEmail, ...(smtpAppPassword ? { SMTP_APP_PASSWORD: smtpAppPassword } : { sendCode: printCode }) };
+    const env = { DB, ...secrets, OWNER_EMAIL: ownerEmail, ...(smtpAppPassword ? { SMTP_APP_PASSWORD: smtpAppPassword } : { sendCode: printCode, sendMail: ({ recipient, subject }) => console.log(`Email for ${recipient}: ${subject}`) }) };
     const result = await handleApi(webRequest, env, connectSocket);
     return sendResponse(result, response);
   }

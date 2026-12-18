@@ -55,7 +55,7 @@ python3 scripts/db.py check
 ## Not in the beta
 
 - Automatic view counts, proof of social account ownership beyond the staff check, and automatic payouts.
-- Email alerts. Only signup and reset codes are emailed; everything else appears in the app.
+- Most email alerts. Signup and reset codes, and clip approved or rejected, are emailed as branded HTML with a plain-text copy; everything else appears in the app. The other designs are in the Claude Design canvas "Mac Salt Campaign email screens".
 - Changing a password or email while logged in (use "Forgot password?"), closing an account from the app, and suspending a creator.
 - Minimum brand budget and platform fee. The site says these are agreed with the brand first.
 - Invoices.

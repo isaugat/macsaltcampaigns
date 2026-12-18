@@ -4,6 +4,7 @@ import { InputError, cleanText, creditFor, nowSeconds, validateCampaign, validat
 import { INQUIRY_STATUSES, MIN_WITHDRAWAL_PAISA, ROLE_DETAILS, permissionsFor, rolesFor, validateInquiry, validatePayoutMethod,
   validateProfile, validateSocialProfile, validateTicket } from '../site/assets/account-model.mjs';
 import { allowRequest, bodyJson, json, sessionUser } from './auth.mjs';
+import { clipDecisionEmail, sendEmail } from './email.mjs';
 
 const MAX_BODY_BYTES = 100_000;
 const DAY = 86400;
@@ -280,8 +281,8 @@ const adminActions = {
         + "WHERE status='active' AND id NOT IN (SELECT user_id FROM admin_members) AND COALESCE(json_extract(notification_prefs,'$.campaigns'),1)=1", c.title),
     ]);
   }],
-  'clip.review': ['review', async ({ db, user, input }) => {
-    const clip = await db.one('SELECT c.id,c.user_id,c.title,c.social_account_id,k.rate_paisa_per_1000 AS rate,k.max_payout_paisa AS cap FROM clips c JOIN campaigns k ON k.id=c.campaign_id WHERE c.id=?', String(input.id));
+  'clip.review': ['review', async ({ db, user, input, mail, site }) => {
+    const clip = await db.one("SELECT c.id,c.user_id,c.title,c.social_account_id,k.rate_paisa_per_1000 AS rate,k.max_payout_paisa AS cap,k.title AS campaign,u.email,u.display_name AS name,COALESCE(json_extract(u.notification_prefs,'$.clips'),1) AS wants FROM clips c JOIN campaigns k ON k.id=c.campaign_id JOIN users u ON u.id=c.user_id WHERE c.id=?", String(input.id));
     if (!clip) throw new InputError('Clip not found.');
     if (clip.user_id === user.id) throw new InputError('Another team member must review your own clip.');
     if (!['approved', 'rejected'].includes(input.decision)) throw new InputError('Choose a review decision.');
@@ -296,6 +297,8 @@ const adminActions = {
       audit(db, user, 'clip.review', 'clip', clip.id, `${approve ? 'Approved' : 'Requested changes for'}: ${clip.title}`),
       notifyCreator(db, clip.user_id, 'clips', approve ? 'Your clip was approved' : 'Your clip needs changes', clip.title, 'clips'),
     ]);
+    // The creator's "Clip status" preference covers both the in-app notice and this email.
+    if (clip.wants) await mail(clip.email, clipDecisionEmail({ approved: approve, name: clip.name, clipTitle: clip.title, campaign: clip.campaign, feedback: note, site }));
   }],
   'clip.check': ['review', async ({ db, user, input }) => {
     const clip = await db.one('SELECT c.id,c.user_id,c.title,c.status,c.approved_at,c.approved_rate_paisa_per_1000 AS rate,c.approved_cap_paisa AS cap,k.id AS campaign_id,k.total_budget_paisa AS budget FROM clips c JOIN campaigns k ON k.id=c.campaign_id WHERE c.id=?', String(input.id));
@@ -399,7 +402,17 @@ async function publicCampaigns(db) {
     + '(SELECT group_concat(platform) FROM campaign_platforms x WHERE x.campaign_id=p.id) AS platforms FROM public_campaigns p JOIN campaigns c ON c.id=p.id '
     + 'WHERE p.starts_at<=? AND p.ends_at>? ORDER BY p.published_at DESC LIMIT 6', now, now)) });
 }
-async function workspace(request, env, db, admin) {
+// Emails never block or fail the action: a delivery error is only logged.
+const mailer = (env, connectSocket, ctx) => async (recipient, email) => {
+  // sendMail is injected only by the loopback dev server and tests; Worker variables are never functions.
+  const send = typeof env.sendMail === 'function' ? env.sendMail({ recipient, ...email })
+    : env.SMTP_APP_PASSWORD ? sendEmail({ recipient, ...email, smtpAppPassword: env.SMTP_APP_PASSWORD, sender: env.SMTP_SENDER || undefined, connectSocket }) : null;
+  if (!send) return;
+  const done = Promise.resolve(send).catch(error => console.error('Email delivery failed', error?.name || 'Error'));
+  if (ctx?.waitUntil) ctx.waitUntil(done); else await done;
+};
+
+async function workspace(request, env, db, admin, mail) {
   const user = await sessionUser(request, env);
   if (!user) return json({ error: 'Log in to continue.' }, 401);
   if (admin && !user.role) return json({ error: 'This account does not have team access.' }, 403);
@@ -411,18 +424,18 @@ async function workspace(request, env, db, admin) {
     const [permission, run] = admin ? actions[input.action] : [null, actions[input.action]];
     if (permission && !permissionsFor(user.role)[permission]) return json({ error: 'Your role does not allow this.' }, 403);
     if (!admin && input.action !== 'notifications.read' && !await allowRequest(env.DB, env.AUTH_SECRET, 'email', `write:${user.id}`, 100, nowSeconds())) return json({ error: 'Too many changes. Try again later.' }, 429);
-    result = await run({ db, env, user, input });
+    result = await run({ db, env, user, input, mail, site: new URL(request.url).origin });
   }
   return json({ result, state: await (admin ? adminState : creatorState)(db, user) });
 }
 
-export async function handleWorkspace(request, env) {
+export async function handleWorkspace(request, env, connectSocket, ctx) {
   const { pathname } = new URL(request.url), db = store(env), { method } = request;
   try {
     if (pathname === '/api/campaigns' && method === 'GET') return await publicCampaigns(db);
     if (pathname === '/api/inquiries' && method === 'POST') return await saveInquiry(request, env, db);
     const match = /^\/api\/workspace\/(creator|admin)$/.exec(pathname);
-    if (match && ['GET', 'POST'].includes(method)) return await workspace(request, env, db, match[1] === 'admin');
+    if (match && ['GET', 'POST'].includes(method)) return await workspace(request, env, db, match[1] === 'admin', mailer(env, connectSocket, ctx));
     return json({ error: 'Not found' }, 404);
   } catch (error) {
     if (error instanceof InputError) return json({ error: error.message }, 400);

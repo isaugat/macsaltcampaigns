@@ -13,9 +13,9 @@ const now = () => Math.floor(Date.now() / 1000);
 async function setup() {
   const raw = new DatabaseSync(':memory:');
   for (const name of readdirSync(new URL('migrations/', root)).filter(n => n.endsWith('.sql')).sort()) raw.exec(readFileSync(new URL('migrations/' + name, root), 'utf8'));
-  const codes = {};
+  const codes = {}, mails = [];
   const env = { DB: localD1(raw), AUTH_SECRET: 'x'.repeat(40), OWNER_EMAIL: 'owner@example.com',
-    sendCode: ({ recipient, code }) => { codes[recipient] = code; } };
+    sendCode: ({ recipient, code }) => { codes[recipient] = code; }, sendMail: mail => { mails.push(mail); } };
   const call = (path, body, cookie, origin = ORIGIN) => handleApi(new Request(ORIGIN + path, body === undefined ? { headers: cookie ? { Cookie: cookie } : {} }
     : { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin, ...(cookie ? { Cookie: cookie } : {}) }, body: JSON.stringify(body) }), env);
   const person = async (email, name) => {
@@ -29,7 +29,7 @@ async function setup() {
     };
     return { email, creator: as('creator'), admin: as('admin'), cookie };
   };
-  return { raw, env, call, person };
+  return { raw, env, call, person, mails };
 }
 const ok = reply => { assert.equal(reply.status, 200, reply.error); return reply; };
 const campaign = (extra = {}) => ({ title: 'Summer launch', brand: 'Peak', category: 'Beverage', brief: 'Secretless brief', rules: 'Vertical video', type: 'clipping', status: 'published',
@@ -153,12 +153,22 @@ test('team roles limit both data and actions', async () => {
 });
 
 test('clip links: one submission per video, right platform, right account', async () => {
-  const { riya, submit, campaignId, accountId, owner } = await launched();
+  const { riya, submit, campaignId, accountId, owner, mails } = await launched();
   const clip = ok(await submit(1)).state.clips[0];
   assert.equal((await riya.creator('clip.submit', { campaignId, accountId, title: 'Again', url: 'https://m.tiktok.com/@RIYA/video/1?utm=1' })).status, 409);
   assert.equal((await riya.creator('clip.submit', { campaignId, accountId, title: 'Not mine', url: 'https://www.tiktok.com/@someone/video/5' })).status, 400);
   ok(await owner.admin('clip.review', { id: clip.id, decision: 'rejected', note: 'Wrong caption' }));
   assert.equal(ok(await riya.creator('clip.submit', { id: clip.id, accountId, title: 'Fixed', url: tiktok(7) })).state.clips[0].status, 'submitted');
+  const sent = mails.at(-1);
+  assert.equal(sent.recipient, 'riya@example.com');
+  assert.match(sent.subject, /wasn’t approved/);
+  assert.match(sent.html, /Wrong caption/);
+  ok(await owner.admin('clip.review', { id: clip.id, decision: 'approved' }));
+  assert.match(mails.at(-1).subject, /is approved/);
+  ok(await riya.creator('preferences.save', { clips: false }));
+  const before = mails.length;
+  ok(await owner.admin('clip.review', { id: ok(await submit(8)).state.clips.at(-1).id, decision: 'rejected', note: 'Too short' }));
+  assert.equal(mails.length, before, 'the Clip status preference turns the email off');
   assert.equal((await riya.creator('social.remove', { id: accountId })).status, 400);
 });
 
