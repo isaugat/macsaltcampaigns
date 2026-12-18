@@ -9,6 +9,8 @@
   ],
   // This address becomes the first owner when it verifies its email.
   "vars": { "OWNER_EMAIL": "macsaltcampaign+admin@gmail.com" },
+  // Cloudflare creates the DNS record and certificate for this hostname on deploy.
+  "routes": [{ "pattern": "macsalt.printwithaura.com", "custom_domain": true }],
   // Daily removal of expired enquiries, codes, sessions and rate limits.
   "triggers": { "crons": ["15 20 * * *"] }
   // Secrets (never in this file): SMTP_APP_PASSWORD, AUTH_SECRET, optional SMTP_SENDER. See DEPLOY.md.

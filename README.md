@@ -2,7 +2,7 @@
 
 Beta of a creator clipping platform for Nepal. Staff publish brand campaigns, creators submit links to clips they have posted, staff review the clips and enter verified views, and creators withdraw their earnings in rupees.
 
-It runs fully on a local computer. It is ready to deploy to Cloudflare but is **not deployed**. See [`DEPLOY.md`](./DEPLOY.md).
+Live at **https://macsalt.printwithaura.com** (one Cloudflare Worker with D1). It also runs fully on a local computer. See [`DEPLOY.md`](./DEPLOY.md).
 
 ## Run it locally
 

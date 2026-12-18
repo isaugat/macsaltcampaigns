@@ -9,7 +9,7 @@ Read `README.md` first. The original design source is the large HTML file in the
 - `dashboard-model.mjs` and `account-model.mjs` hold rules shared by the browser and the Worker. Change limits and roles there.
 - One Worker: `worker/index.mjs` → `api.mjs` → `auth.mjs` (accounts) and `workspace.mjs` (everything else). `email.mjs` sends codes through Gmail; `password.mjs` hashes passwords.
 - `scripts/local_dev.mjs` serves the same API on `127.0.0.1:8768` with `data/dev.sqlite` through `local_d1.mjs`.
-- `wrangler.jsonc` is ready but holds a placeholder database ID. Nothing is deployed. `DEPLOY.md` has the steps.
+- Deployed with `wrangler.jsonc` to https://macsalt.printwithaura.com (custom domain; workers.dev is off). `DEPLOY.md` has the steps.
 
 ## Owner decisions
 
@@ -17,7 +17,7 @@ Read `README.md` first. The original design source is the large HTML file in the
 - Staff review clips, enter views and send payouts by hand.
 - Creators are paid in NPR: Rs 1,000 minimum, normally within 7 days. Dollar brand deals stay outside the app.
 - Brand enquiries are kept for 12 months.
-- Local first. Deploy only after the owner approves the launch.
+- The owner approved the launch on 18 December 2026. Deploy changes only when asked.
 - The Gmail app password shared in chat was approved for local use only. Revoke and replace it before production.
 - Low cost, near the Workers Paid $5 base. Do not claim a hard $5 total.
 
