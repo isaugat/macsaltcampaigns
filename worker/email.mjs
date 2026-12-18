@@ -69,6 +69,65 @@ export function clipDecisionEmail({ approved, name, clipTitle, campaign, feedbac
   };
 }
 
+const ACCOUNT = 'You’re getting this because you have a Mac Salt Campaign account.';
+const hello = name => name ? `Hi ${name}, ` : '';
+const stepList = items => box(items.map(([title, detail], i) => `<div style="padding:8px 0;font-size:15px"><strong>${i + 1}. ${esc(title)}</strong><br><span style="font-size:14px;color:#5C5865">${esc(detail)}</span></div>`).join(''));
+const amountBox = (label, value) => box(`<div style="font-size:12px;font-weight:600;letter-spacing:2px;color:#15131A">${esc(label.toUpperCase())}</div><div style="margin-top:4px;font-size:40px;font-weight:800">${esc(value)}</div>`, 'background:#FFC2CC');
+
+export function welcomeEmail({ name, site }) {
+  const steps = [['Add your social profile', 'The account you’ll post from.'], ['Join a live campaign', 'Read the brief, make your clip and post it.'], ['Submit the clip link', 'Our team reviews it and adds your verified views.'], ['Withdraw from Rs 1,000', 'Paid to eSewa, Khalti or your bank, normally within 7 days.']];
+  const cta = { label: 'Open my dashboard', url: `${site}/dashboard.html` };
+  return {
+    subject: 'Welcome to Mac Salt Campaign',
+    text: `${hello(name)}your account is ready. Here's how your first payout happens:\n\n${steps.map(([t, d], i) => `${i + 1}. ${t}: ${d}`).join('\n')}\n\n${cta.url}\n`,
+    html: brandedHtml({ preheader: 'Your account is ready. Here’s how to earn from your first clip.', eyebrow: 'You’re verified', headline: 'Clip it. Post it. Get paid.', intro: `${hello(name)}your account is ready. Here’s how your first payout happens:`, block: stepList(steps), cta, why: ACCOUNT }),
+  };
+}
+
+/** Payout method checked by staff. `label` is the masked label, never the full details. */
+export function payoutMethodEmail({ approved, name, label, site }) {
+  const cta = { label: approved ? 'Withdraw earnings' : 'Add payout method', url: `${site}/dashboard.html#payouts` };
+  return approved ? {
+    subject: 'Your payout method is ready',
+    text: `${hello(name)}our payout team checked ${label}. Withdrawals will be sent to this account.\n\n${cta.url}\n`,
+    html: brandedHtml({ preheader: `${label} is verified. You can now withdraw your earnings.`, eyebrow: 'Payout details', headline: 'Ready to get paid.', hero: '#FFC2CC', intro: `${hello(name)}our payout team checked your details. Withdrawals will be sent to this account.`, block: factRows([['Payout method', label]]), cta, note: 'Change or remove payout methods any time under Payouts in your dashboard.', why: ACCOUNT }),
+  } : {
+    subject: 'Please add your payout method again',
+    text: `${hello(name)}we couldn't confirm ${label}. Check the details and add it again.\n\n${cta.url}\n`,
+    html: brandedHtml({ preheader: 'We couldn’t confirm your payout details.', eyebrow: 'Payout details', headline: 'One more look.', hero: '#FFC2CC', intro: `${hello(name)}we couldn’t confirm ${label}. Check that the name and number match your account, then add it again.`, cta, why: ACCOUNT }),
+  };
+}
+
+/** Withdrawal updates: requested, paid, or stopped (rejected or failed, money back in the balance). */
+export function withdrawalEmail({ status, name, amount, label, reference, note, site }) {
+  const cta = { label: 'See my earnings', url: `${site}/dashboard.html#payouts` };
+  if (status === 'requested') return {
+    subject: `We’ve got your withdrawal request: ${amount}`,
+    text: `${hello(name)}your withdrawal of ${amount} to ${label} is requested. It's normally paid within 7 days, and we'll email the reference.\n\n${cta.url}\n`,
+    html: brandedHtml({ preheader: `Normally paid within 7 days to ${label}.`, eyebrow: 'Withdrawal requested', headline: 'Your money is on its way.', intro: `${hello(name)}we’ve got your request. It’s normally paid within 7 days, and we’ll email the reference.`, block: amountBox('Requested', amount) + '<div style="height:12px"></div>' + factRows([['Paid to', label]]), cta, note: 'The amount is held from your balance until it’s paid. If a payment can’t be made, it goes back to your balance.', why: ACCOUNT }),
+  };
+  if (status === 'paid') return {
+    subject: `Paid: ${amount} sent to ${label}`,
+    text: `${hello(name)}${amount} was sent to ${label}.\nReference: ${reference}\n\nKeep this email as your receipt. If it hasn't arrived within a day, reply with the reference.\n`,
+    html: brandedHtml({ preheader: `Reference ${reference}. Keep this email as your receipt.`, eyebrow: 'Payment sent', headline: 'Paid. Nice work.', intro: `${hello(name)}your money has been sent. Keep this email as your receipt.`, block: amountBox('Amount sent', amount) + '<div style="height:12px"></div>' + factRows([['Paid to', label], ['Reference', reference]]), cta, note: 'If it hasn’t arrived within a day, reply with the reference above.', why: ACCOUNT }),
+  };
+  return {
+    subject: `Your withdrawal of ${amount} wasn’t paid`,
+    text: `${hello(name)}your withdrawal of ${amount} to ${label} couldn't be paid.\n\n${note}\n\nThe amount is back in your balance.\n\n${cta.url}\n`,
+    html: brandedHtml({ preheader: 'The amount is back in your balance.', eyebrow: 'Withdrawal update', headline: 'Not paid this time.', hero: '#FFC2CC', intro: `${hello(name)}your withdrawal of ${amount} to ${label} couldn’t be paid. The amount is back in your balance.`, block: box(`<div style="font-size:12px;font-weight:600;letter-spacing:2px;color:#B8304F">FROM OUR PAYOUT TEAM</div><div style="margin-top:6px;font-size:15px;line-height:1.55;white-space:pre-line">${esc(note)}</div>`), cta, why: ACCOUNT }),
+  };
+}
+
+// Emails never block or fail the action: a delivery error is only logged.
+export const mailer = (env, connectSocket, ctx) => async (recipient, email) => {
+  // sendMail is injected only by the loopback dev server and tests; Worker variables are never functions.
+  const send = typeof env.sendMail === 'function' ? env.sendMail({ recipient, ...email })
+    : env.SMTP_APP_PASSWORD ? sendEmail({ recipient, ...email, smtpAppPassword: env.SMTP_APP_PASSWORD, sender: env.SMTP_SENDER || undefined, connectSocket }) : null;
+  if (!send) return;
+  const done = Promise.resolve(send).catch(error => console.error('Email delivery failed', error?.name || 'Error'));
+  if (ctx?.waitUntil) ctx.waitUntil(done); else await done;
+};
+
 /** A complete message with a plain-text part and a branded HTML part. */
 export function buildMessage({ recipient, sender = VERIFICATION_SENDER, subject, text, html }) {
   if (!validAddress(recipient)) throw new Error('Invalid recipient address');

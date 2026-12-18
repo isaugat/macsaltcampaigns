@@ -18,7 +18,7 @@ Run `python3 scripts/db.py migrate`, then `node scripts/local_dev.mjs`. Open `ht
 
 Run `node --test tests/email.test.mjs tests/auth.test.mjs tests/password.test.mjs` to check the sender and account flow without contacting Gmail. These tests use a fake SMTP server and never need a credential. A real Gmail delivery check requires an app password through the local preview or private self-test; production must use the replacement stored as a Worker secret.
 
-Clip review decisions are also emailed (`clipDecisionEmail`), unless the creator turned off "Clip status" in their settings. Every email has a plain-text part and a branded HTML part (`brandedHtml`). A failed delivery is logged and never blocks the review.
+Creators also get a welcome email after verifying, and emails for clip decisions (`clipDecisionEmail`, off with the "Clip status" setting) and payouts (`payoutMethodEmail`, `withdrawalEmail`, off with "Earnings and payouts"). "Processing" stays in-app only. Every email has a plain-text part and a branded HTML part (`brandedHtml`). A failed delivery is logged and never blocks the review.
 
 Creator login uses **email and password**. Codes are sent only for signup verification and forgotten-password reset. Invoices are a later transactional-email use case; invoice generation and sending have not been built. The baseline schema still permits a `sign_in` challenge purpose from the earlier prototype, but this API does not create or accept sign-in codes.
 

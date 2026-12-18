@@ -87,6 +87,7 @@ main{overflow-x:clip}
 .payout-strip div{display:flex;gap:10px;flex-wrap:wrap}
 .logo-plate{display:inline-flex;align-items:center;justify-content:center;min-width:140px;height:58px;padding:8px 18px;border-radius:999px;background:#fff;font-weight:700;font-size:15px}
 .logo-plate img{height:40px;width:auto;object-fit:contain}
+.logo-plate{gap:8px}.bank-icon{flex:none;color:#B8304F}
 
 /* Steps */
 .ink-section{background:var(--ink);color:var(--salt);border-radius:48px;padding:clamp(64px,8vw,116px) 0}

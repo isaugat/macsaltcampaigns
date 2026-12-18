@@ -53,7 +53,7 @@ async function launched() {
 }
 
 test('campaign to paid withdrawal, with money held and released correctly', async () => {
-  const { owner, riya, approved, check, raw } = await launched();
+  const app = await launched(), { owner, riya, approved, check, raw } = app;
   const id = await approved(1);
   assert.equal(ok(await check(id, 10000)).result.credit, 150000);
   assert.equal(ok(await check(id, 10000)).result.credit, 0);
@@ -68,6 +68,8 @@ test('campaign to paid withdrawal, with money held and released correctly', asyn
   assert.ok(!JSON.stringify(ok(await riya.creator()).state).includes('9812345678'), 'creators get only the masked label');
   assert.deepEqual(ok(await owner.admin('payout.reveal', { id: method.id })).result.details, { name: 'Riya S', number: '9812345678' });
   ok(await owner.admin('payout.review', { id: method.id, approve: true }));
+  assert.match(app.mails.at(-1).subject, /payout method is ready/);
+  assert.ok(!app.mails.at(-1).html.includes('9812345678'), 'emails show only the masked label');
 
   const request = amount => riya.creator('withdrawal.request', { amount, methodId: method.id });
   assert.equal((await request(99999)).status, 400, 'below minimum');
@@ -80,6 +82,8 @@ test('campaign to paid withdrawal, with money held and released correctly', asyn
   assert.equal((await riya.creator('withdrawal.cancel', { id: first })).status, 400);
   assert.equal((await riya.creator('payout.remove', { id: method.id })).status, 400);
   ok(await owner.admin('withdrawal.update', { id: first, status: 'paid', reference: 'TX-1' }));
+  assert.match(app.mails.at(-1).subject, /^Paid: Rs 10,000 sent to eSewa ••5678$/);
+  assert.match(app.mails.at(-1).text, /Reference: TX-1/);
   assert.equal((await owner.admin('withdrawal.update', { id: first, status: 'paid', reference: 'TX-2' })).status, 409);
 
   ok(await request(500000));

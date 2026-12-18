@@ -1,4 +1,4 @@
-import { sendVerificationEmail } from './email.mjs';
+import { mailer, sendVerificationEmail, welcomeEmail } from './email.mjs';
 import { InputError } from '../site/assets/dashboard-model.mjs';
 import { DUMMY_PASSWORD_HASH, hashPassword, validNewPassword, verifyPassword } from './password.mjs';
 
@@ -185,7 +185,7 @@ async function consumeCode(env, email, code, purpose) {
   return used;
 }
 
-async function verifySignup(request, env) {
+async function verifySignup(request, env, connectSocket, ctx) {
   let input;
   try { input = await bodyJson(request); } catch { return json({ error: 'Invalid request' }, 400); }
   const email = emailAddress(input.email);
@@ -207,6 +207,7 @@ async function verifySignup(request, env) {
   if (env.OWNER_EMAIL && user.email.toLowerCase() === env.OWNER_EMAIL.toLowerCase()) {
     await env.DB.prepare("INSERT INTO admin_members(user_id,role) SELECT ?,'owner' WHERE NOT EXISTS (SELECT 1 FROM admin_members)").bind(user.id).run();
   }
+  await mailer(env, connectSocket, ctx)(user.email, welcomeEmail({ name: user.display_name, site: new URL(request.url).origin }));
   return issueSession(request, env, user, now);
 }
 
@@ -285,7 +286,7 @@ export async function handleApi(request, env, connectSocket, ctx) {
       return await requestCode(request, env, connectSocket, ctx);
     }
     if (url.pathname === '/api/auth/verify-signup' && request.method === 'POST') {
-      return await verifySignup(request, env);
+      return await verifySignup(request, env, connectSocket, ctx);
     }
     if (url.pathname === '/api/auth/login' && request.method === 'POST') return await login(request, env);
     if (url.pathname === '/api/auth/reset-password' && request.method === 'POST') return await resetPassword(request, env);

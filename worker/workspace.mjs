@@ -4,7 +4,7 @@ import { InputError, cleanText, creditFor, nowSeconds, validateCampaign, validat
 import { INQUIRY_STATUSES, MIN_WITHDRAWAL_PAISA, ROLE_DETAILS, permissionsFor, rolesFor, validateInquiry, validatePayoutMethod,
   validateProfile, validateSocialProfile, validateTicket } from '../site/assets/account-model.mjs';
 import { allowRequest, bodyJson, json, sessionUser } from './auth.mjs';
-import { clipDecisionEmail, sendEmail } from './email.mjs';
+import { clipDecisionEmail, mailer, payoutMethodEmail, withdrawalEmail } from './email.mjs';
 
 const MAX_BODY_BYTES = 100_000;
 const DAY = 86400;
@@ -237,15 +237,16 @@ const creatorActions = {
     const removed = await db.one("UPDATE payout_destinations SET disabled_at=unixepoch() WHERE id=? AND user_id=? AND disabled_at IS NULL AND id NOT IN (SELECT destination_id FROM withdrawal_requests WHERE status IN ('requested','processing')) RETURNING id", String(input.id), user.id);
     if (!removed) throw new InputError('This payout method has a withdrawal in progress.');
   },
-  async 'withdrawal.request'({ db, user, input }) {
+  async 'withdrawal.request'({ db, user, input, mail, site }) {
     const amount = input.amount;
     if (!Number.isSafeInteger(amount) || amount < MIN_WITHDRAWAL_PAISA) throw new InputError(`The minimum withdrawal is ${rupees(MIN_WITHDRAWAL_PAISA)}.`);
-    const method = await db.one('SELECT id FROM payout_destinations WHERE id=? AND user_id=?', String(input.methodId), user.id);
+    const method = await db.one("SELECT p.id,p.masked_label AS label,u.email,u.display_name AS name,COALESCE(json_extract(u.notification_prefs,'$.earnings'),1) AS wants FROM payout_destinations p JOIN users u ON u.id=p.user_id WHERE p.id=? AND p.user_id=?", String(input.methodId), user.id);
     if (!method) throw new InputError('Choose a verified payout method.');
     await db.batch([
       db.q('INSERT INTO withdrawal_requests(id,user_id,destination_id,amount_paisa,last_actor_user_id) VALUES (?,?,?,?,?)', newId(), user.id, method.id, amount, user.id),
       notifyStaff(db, 'payouts', 'earnings', 'New withdrawal request', rupees(amount), 'payouts'),
     ]);
+    if (method.wants) await mail(method.email, withdrawalEmail({ status: 'requested', name: method.name, amount: rupees(amount), label: method.label, site }));
   },
   async 'withdrawal.cancel'({ db, user, input }) {
     const cancelled = await db.one("UPDATE withdrawal_requests SET status='cancelled',last_actor_user_id=? WHERE id=? AND user_id=? AND status='requested' RETURNING id", user.id, String(input.id), user.id);
@@ -330,8 +331,8 @@ const adminActions = {
     await audit(db, user, 'payout.reveal', 'payout_destination', row.id, `Viewed payment details: ${row.masked_label}`).run();
     return { method: row.method, details };
   }],
-  'payout.review': ['payouts', async ({ db, user, input }) => {
-    const row = await db.one('SELECT id,user_id,masked_label FROM payout_destinations WHERE id=? AND verified_at IS NULL AND disabled_at IS NULL', String(input.id));
+  'payout.review': ['payouts', async ({ db, user, input, mail, site }) => {
+    const row = await db.one("SELECT p.id,p.user_id,p.masked_label,u.email,u.display_name AS name,COALESCE(json_extract(u.notification_prefs,'$.earnings'),1) AS wants FROM payout_destinations p JOIN users u ON u.id=p.user_id WHERE p.id=? AND p.verified_at IS NULL AND p.disabled_at IS NULL", String(input.id));
     if (!row) throw new InputError('This payout method was already checked.');
     if (row.user_id === user.id) throw new InputError('Another team member must check your own payout method.');
     const approve = input.approve === true;
@@ -340,9 +341,10 @@ const adminActions = {
       audit(db, user, 'payout.review', 'payout_destination', row.id, `${approve ? 'Verified' : 'Declined'} payout method: ${row.masked_label}`),
       notifyCreator(db, row.user_id, 'earnings', approve ? 'Your payout method is ready' : 'Please add your payout method again', approve ? row.masked_label : `${row.masked_label} could not be confirmed. Check the details and add it again.`, 'payouts'),
     ]);
+    if (row.wants) await mail(row.email, payoutMethodEmail({ approved: approve, name: row.name, label: row.masked_label, site }));
   }],
-  'withdrawal.update': ['payouts', async ({ db, user, input }) => {
-    const row = await db.one('SELECT id,user_id,amount_paisa FROM withdrawal_requests WHERE id=?', String(input.id));
+  'withdrawal.update': ['payouts', async ({ db, user, input, mail, site }) => {
+    const row = await db.one("SELECT w.id,w.user_id,w.amount_paisa,p.masked_label AS label,u.email,u.display_name AS name,COALESCE(json_extract(u.notification_prefs,'$.earnings'),1) AS wants FROM withdrawal_requests w JOIN payout_destinations p ON p.id=w.destination_id JOIN users u ON u.id=w.user_id WHERE w.id=?", String(input.id));
     if (!row || !Object.hasOwn(WITHDRAWAL_STEPS, input.status)) throw new InputError('Choose a valid withdrawal and status.');
     if (row.user_id === user.id) throw new InputError('Another team member must handle your own withdrawal.');
     const paid = input.status === 'paid', stopped = ['rejected', 'failed'].includes(input.status);
@@ -354,6 +356,8 @@ const adminActions = {
       audit(db, user, 'withdrawal.update', 'withdrawal', row.id, `Withdrawal: ${text}`),
       notifyCreator(db, row.user_id, 'earnings', `Your withdrawal ${WITHDRAWAL_STEPS[input.status]}`, stopped ? `${note} The amount is back in your balance.` : text, 'payouts'),
     ]);
+    // "Processing" stays an in-app notice; the creator gets email for paid or stopped.
+    if (row.wants && (paid || stopped)) await mail(row.email, withdrawalEmail({ status: input.status, name: row.name, amount: rupees(row.amount_paisa), label: row.label, reference, note, site }));
   }],
   'inquiry.update': ['inquiries', async ({ db, user, input }) => {
     if (!Object.hasOwn(INQUIRY_STATUSES, input.status)) throw new InputError('Choose a valid status.');
@@ -402,16 +406,6 @@ async function publicCampaigns(db) {
     + '(SELECT group_concat(platform) FROM campaign_platforms x WHERE x.campaign_id=p.id) AS platforms FROM public_campaigns p JOIN campaigns c ON c.id=p.id '
     + 'WHERE p.starts_at<=? AND p.ends_at>? ORDER BY p.published_at DESC LIMIT 6', now, now)) });
 }
-// Emails never block or fail the action: a delivery error is only logged.
-const mailer = (env, connectSocket, ctx) => async (recipient, email) => {
-  // sendMail is injected only by the loopback dev server and tests; Worker variables are never functions.
-  const send = typeof env.sendMail === 'function' ? env.sendMail({ recipient, ...email })
-    : env.SMTP_APP_PASSWORD ? sendEmail({ recipient, ...email, smtpAppPassword: env.SMTP_APP_PASSWORD, sender: env.SMTP_SENDER || undefined, connectSocket }) : null;
-  if (!send) return;
-  const done = Promise.resolve(send).catch(error => console.error('Email delivery failed', error?.name || 'Error'));
-  if (ctx?.waitUntil) ctx.waitUntil(done); else await done;
-};
-
 async function workspace(request, env, db, admin, mail) {
   const user = await sessionUser(request, env);
   if (!user) return json({ error: 'Log in to continue.' }, 401);
