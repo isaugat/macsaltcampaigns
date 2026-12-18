@@ -12,7 +12,7 @@ Run `python3 scripts/db.py migrate`, then `node scripts/local_dev.mjs`. Open `ht
 
 1. Before production, in the Google Account for `macsaltcampaign@gmail.com`, revoke the previously shared app password and create a replacement named for this website. Do **not** paste the replacement into chat, source code, or documentation.
 2. To check Gmail SMTP from this computer independently of the signup UI, run `python3 scripts/test_smtp.py`. It prompts for the app password without showing or saving it and sends one setup message to the same inbox. This is optional; it does not activate the site.
-3. Store the replacement as the Worker secret `SMTP_APP_PASSWORD`. `DEPLOY.md` covers this and the other secrets.
+3. Store the replacement as the Worker secret `SMTP_APP_PASSWORD`. To send from a different Gmail account for a while, also set the secret `SMTP_SENDER` to that address, and use an app password from that account. Delete `SMTP_SENDER` to switch back. `DEPLOY.md` covers this and the other secrets.
 
 4. Apply all migrations to the D1 database before turning on the API. The API generates codes with a secure random source, stores **only a hash** in `email_challenges`, expires them after 10 minutes, limits requests and attempts, and consumes each code once. Signup verification creates a session. Ordinary login checks the password and creates a session without sending email. A successful reset does not log the user in and invalidates old sessions. Review production limits and email deliverability before launch.
 

@@ -33,6 +33,7 @@ npx wrangler deploy
 | `SMTP_APP_PASSWORD` | The new Gmail app password |
 | `AUTH_SECRET` | Output of `openssl rand -hex 48` |
 | `PAYOUT_KEY` | Output of `openssl rand -base64 32` |
+| `SMTP_SENDER` | Optional. A Gmail address to send codes from instead of `macsaltcampaign@gmail.com`. The app password must belong to this account. |
 
 Keep a copy of `PAYOUT_KEY` in a password manager. If it is lost, saved wallet and bank details cannot be read and creators must add them again.
 

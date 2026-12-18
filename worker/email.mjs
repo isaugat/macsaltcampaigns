@@ -21,15 +21,16 @@ function validAddress(address) {
     && /^[^\s\x00-\x1f\x7f<>@]+@[^\s\x00-\x1f\x7f<>@]+\.[^\s\x00-\x1f\x7f<>@]+$/.test(address);
 }
 
-export function buildVerificationMessage({ recipient, code, purpose }) {
+export function buildVerificationMessage({ recipient, code, purpose, sender = VERIFICATION_SENDER }) {
   if (!validAddress(recipient)) throw new Error('Invalid recipient address');
+  if (!validAddress(sender)) throw new Error('Invalid sender address');
   if (!/^\d{6}$/.test(code)) throw new Error('Verification code must be six digits');
   if (!Object.hasOwn(SUBJECTS, purpose)) throw new Error('Invalid verification purpose');
 
   const body = `Your Mac Salt Campaign code is ${code}.\n\nIt expires in 10 minutes. If you did not request it, you can ignore this email.\n`;
   const encodedBody = base64(body).match(/.{1,76}/g).join('\r\n');
   return [
-    `From: Mac Salt Campaign <${VERIFICATION_SENDER}>`,
+    `From: Mac Salt Campaign <${sender}>`,
     `To: <${recipient}>`,
     `Subject: ${SUBJECTS[purpose]}`,
     'MIME-Version: 1.0',
@@ -55,8 +56,9 @@ function deadline(promise, label) {
  * Pass Cloudflare's `connect` from `cloudflare:sockets` as `connectSocket`.
  * `smtpAppPassword` must come from a Worker secret, never from a request or source file.
  */
-export async function sendVerificationEmail({ recipient, code, purpose, smtpAppPassword, connectSocket }) {
-  const message = buildVerificationMessage({ recipient, code, purpose });
+// sender can be overridden per deployment (SMTP_SENDER) while the official inbox is not ready.
+export async function sendVerificationEmail({ recipient, code, purpose, smtpAppPassword, connectSocket, sender = VERIFICATION_SENDER }) {
+  const message = buildVerificationMessage({ recipient, code, purpose, sender });
   if (typeof smtpAppPassword !== 'string' || !smtpAppPassword.trim()) {
     throw new Error('SMTP app password is not configured');
   }
@@ -102,8 +104,8 @@ export async function sendVerificationEmail({ recipient, code, purpose, smtpAppP
     await reply(220, 'greeting');
     await command('EHLO macsaltcampaign.local', 250, 'greeting');
     const password = smtpAppPassword.replace(/\s/g, '');
-    await command(`AUTH PLAIN ${base64(`\0${VERIFICATION_SENDER}\0${password}`)}`, 235, 'authentication');
-    await command(`MAIL FROM:<${VERIFICATION_SENDER}>`, 250, 'sender');
+    await command(`AUTH PLAIN ${base64(`\0${sender}\0${password}`)}`, 235, 'authentication');
+    await command(`MAIL FROM:<${sender}>`, 250, 'sender');
     await command(`RCPT TO:<${recipient}>`, 250, 'recipient');
     await command('DATA', 354, 'message start');
     await deadline(writer.write(encoder.encode(message + '.\r\n')), 'message body');

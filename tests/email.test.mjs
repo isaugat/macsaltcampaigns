@@ -51,6 +51,17 @@ test('sends a verification email over TLS using the chosen sender', async () => 
   assert.match(Buffer.from(body, 'base64').toString(), /012345/);
 });
 
+test('a deployment can send from another Gmail account', async () => {
+  const server = smtpServer();
+  await sendVerificationEmail({
+    recipient: 'creator@example.com', code: '012345', purpose: 'reset_access',
+    smtpAppPassword: 'abcdefghijklmnop', connectSocket: () => server.socket, sender: 'other@example.com',
+  });
+  assert.equal(atob(server.seen[1].slice('AUTH PLAIN '.length).trim()), '\0other@example.com\0abcdefghijklmnop');
+  assert.equal(server.seen[2], 'MAIL FROM:<other@example.com>\r\n');
+  assert.match(server.seen[5], /From: Mac Salt Campaign <other@example.com>/);
+});
+
 test('rejects unsafe addresses and invalid codes before connecting', async () => {
   assert.throws(() => buildVerificationMessage({
     recipient: 'user@example.com\r\nBcc: bad@example.com', code: '123456', purpose: 'verify_email',

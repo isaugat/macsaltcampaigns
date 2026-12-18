@@ -153,7 +153,7 @@ async function requestCode(request, env, connectSocket, ctx) {
     try {
       // sendCode is injected only by the loopback dev server; Worker variables are never functions.
       await (typeof env.sendCode === 'function' ? env.sendCode : sendVerificationEmail)({ recipient: email, code, purpose,
-        smtpAppPassword: env.SMTP_APP_PASSWORD, connectSocket });
+        smtpAppPassword: env.SMTP_APP_PASSWORD, sender: env.SMTP_SENDER || undefined, connectSocket });
     } catch (error) {
       await env.DB.prepare('UPDATE email_challenges SET consumed_at=? WHERE id=? AND consumed_at IS NULL')
         .bind(Math.floor(Date.now() / 1000), challengeId).run();

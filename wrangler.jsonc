@@ -5,8 +5,7 @@
   "compatibility_date": "2026-11-01",
   "assets": { "directory": "./site", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   "d1_databases": [
-    // Replace database_id with the value printed by: npx wrangler d1 create mac-salt-campaign
-    { "binding": "DB", "database_name": "mac-salt-campaign", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "mac-salt-campaign", "database_id": "38220152-4909-456b-812d-fb2743014e93", "migrations_dir": "migrations" }
   ],
   // This address becomes the first owner when it verifies its email.
   "vars": { "OWNER_EMAIL": "macsaltcampaign+admin@gmail.com" },
