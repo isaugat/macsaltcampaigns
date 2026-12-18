@@ -51,7 +51,7 @@ const factRows = rows => box(rows.map(([k, v]) => `<div style="padding:8px 0;fon
 
 const CODE_EMAILS = {
   verify_email: { eyebrow: 'Almost there', headline: 'One code and you’re in.', intro: 'Enter this code on the signup page to verify your email and open your dashboard.', note: 'Didn’t sign up? You can ignore this email. No account is created until the code is entered.', why: 'You’re getting this because someone signed up with this email.' },
-  reset_access: { eyebrow: 'Forgot your password?', headline: 'Let’s get you back in.', intro: 'Enter this code on the reset page, then choose a new password of at least 15 characters.', note: 'Didn’t ask for this? Your password hasn’t changed and you can ignore this email. After a reset, every device is signed out.', why: 'You’re getting this because a password reset was requested for this email.', hero: '#FFC2CC' },
+  reset_access: { eyebrow: 'Forgot your password?', headline: 'Let’s get you back in.', intro: 'Enter this code on the reset page, then choose a new password of at least 6 characters.', note: 'Didn’t ask for this? Your password hasn’t changed and you can ignore this email. After a reset, every device is signed out.', why: 'You’re getting this because a password reset was requested for this email.', hero: '#FFC2CC' },
 };
 
 /** Email for a clip review decision. `site` is the site's origin, used for the dashboard link. */

@@ -109,7 +109,7 @@ async function requestCode(request, env, connectSocket, ctx) {
   const name = typeof input.name === 'string' ? input.name.trim() : '';
   if (!email || !['signup', 'reset'].includes(intent)) return json({ error: 'Invalid email or request' }, 400);
   if (intent === 'signup' && (name.length < 2 || name.length > 120 || !validNewPassword(input.password))) {
-    return json({ error: 'Use a name and a password of 15 to 128 characters' }, 400);
+    return json({ error: 'Use a name and a password of 6 to 128 characters' }, 400);
   }
   const now = Math.floor(Date.now() / 1000);
   const ip = request.headers.get('CF-Connecting-IP') || 'local';
@@ -238,7 +238,7 @@ async function resetPassword(request, env) {
   const email = emailAddress(input.email);
   const code = input.code;
   if (!email || typeof code !== 'string' || !/^\d{6}$/.test(code) || !validNewPassword(input.newPassword)) {
-    return json({ error: 'Enter a valid code and a new password of at least 15 characters' }, 400);
+    return json({ error: 'Enter a valid code and a new password of at least 6 characters' }, 400);
   }
   const used = await consumeCode(env, email, code, 'reset_access');
   if (!used) return json({ error: 'Code expired or invalid. Request a new one.' }, 400);

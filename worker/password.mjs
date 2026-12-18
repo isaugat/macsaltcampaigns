@@ -19,7 +19,7 @@ function decode64(value) {
 export function validNewPassword(password) {
   if (typeof password !== 'string') return false;
   const length = [...password].length;
-  return length >= 15 && length <= 128 && enc.encode(password).length <= 512;
+  return length >= 6 && length <= 128 && enc.encode(password).length <= 512;
 }
 
 async function derive(password, salt) {
@@ -34,7 +34,7 @@ async function derive(password, salt) {
 }
 
 export async function hashPassword(password) {
-  if (!validNewPassword(password)) throw new Error('Password must be 15 to 128 characters');
+  if (!validNewPassword(password)) throw new Error('Password must be 6 to 128 characters');
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const digest = await derive(password, salt);
   return `${SCHEME}$${ITERATIONS}$${encode64(salt)}$${encode64(digest)}`;

@@ -15,6 +15,7 @@ test('salted password hashes verify only the matching password', async () => {
 
 test('new passwords require length, but no character-composition rule', () => {
   assert.equal(validNewPassword('short'), false);
+  assert.equal(validNewPassword('six ch'), true, 'the minimum is 6 characters');
   assert.equal(validNewPassword('a simple passphrase with spaces'), true);
   assert.equal(validNewPassword('x'.repeat(129)), false);
 });
