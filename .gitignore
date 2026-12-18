@@ -1,0 +1,12 @@
+.DS_Store
+node_modules/
+.env
+.env.*
+!.env.example
+.wrangler/
+.dev.vars
+data/*.sqlite
+data/*.sqlite-*
+__pycache__/
+*.pyc
+data/*.secrets.json
