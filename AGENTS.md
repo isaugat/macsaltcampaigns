@@ -9,7 +9,7 @@ Read `README.md` first. The original design source is the large HTML file in the
 - `dashboard-model.mjs` and `account-model.mjs` hold rules shared by the browser and the Worker. Change limits and roles there.
 - One Worker: `worker/index.mjs` → `api.mjs` → `auth.mjs` (accounts) and `workspace.mjs` (everything else). `email.mjs` sends codes through Gmail; `password.mjs` hashes passwords.
 - `scripts/local_dev.mjs` serves the same API on `127.0.0.1:8768` with `data/dev.sqlite` through `local_d1.mjs`.
-- Deployed with `wrangler.jsonc` to https://macsalt.printwithaura.com (custom domain; workers.dev is off). `DEPLOY.md` has the steps.
+- Deployed with `wrangler.jsonc` to https://macsalt.printwithaura.com (custom domain) and https://mac-salt-campaign.aura3dtech.workers.dev. Every page sends noindex (`site/_headers` and a robots meta tag) until the owner launches publicly; remove both then. `DEPLOY.md` has the steps.
 
 ## Owner decisions
 

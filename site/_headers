@@ -1,0 +1,3 @@
+# Not launched publicly yet: ask search engines not to index any page or file.
+/*
+  X-Robots-Tag: noindex, nofollow
