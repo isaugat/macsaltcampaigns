@@ -27,7 +27,7 @@ The first owner is the verified account matching `OWNER_EMAIL`. Other people sig
 
 ## Payout details
 
-Wallet and bank details are encrypted with `PAYOUT_KEY` before they are saved. Lists show only the last digits. Opening the full details needs the payouts permission and is recorded in the activity log.
+Wallet and bank details are stored as plain text, by the owner's choice. Creators and lists show only the last digits. Opening the full details needs the payouts permission and is recorded in the activity log.
 
 ## Support
 

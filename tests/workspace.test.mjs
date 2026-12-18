@@ -14,7 +14,7 @@ async function setup() {
   const raw = new DatabaseSync(':memory:');
   for (const name of readdirSync(new URL('migrations/', root)).filter(n => n.endsWith('.sql')).sort()) raw.exec(readFileSync(new URL('migrations/' + name, root), 'utf8'));
   const codes = {};
-  const env = { DB: localD1(raw), AUTH_SECRET: 'x'.repeat(40), PAYOUT_KEY: Buffer.alloc(32, 7).toString('base64'), OWNER_EMAIL: 'owner@example.com',
+  const env = { DB: localD1(raw), AUTH_SECRET: 'x'.repeat(40), OWNER_EMAIL: 'owner@example.com',
     sendCode: ({ recipient, code }) => { codes[recipient] = code; } };
   const call = (path, body, cookie, origin = ORIGIN) => handleApi(new Request(ORIGIN + path, body === undefined ? { headers: cookie ? { Cookie: cookie } : {} }
     : { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin, ...(cookie ? { Cookie: cookie } : {}) }, body: JSON.stringify(body) }), env);
@@ -64,8 +64,8 @@ test('campaign to paid withdrawal, with money held and released correctly', asyn
   const method = ok(await owner.admin()).state.payoutMethods[0];
   assert.equal(method.label, 'eSewa ••5678');
   assert.equal((await riya.creator('withdrawal.request', { amount: 100000, methodId: method.id })).status, 409, 'unverified method');
-  const stored = raw.prepare('SELECT encrypted_details AS d FROM payout_destinations').get().d;
-  assert.ok(!stored.includes('9812345678') && !atob(stored).includes('9812345678'));
+  assert.deepEqual(JSON.parse(raw.prepare('SELECT details FROM payout_destinations').get().details), { name: 'Riya S', number: '9812345678' });
+  assert.ok(!JSON.stringify(ok(await riya.creator()).state).includes('9812345678'), 'creators get only the masked label');
   assert.deepEqual(ok(await owner.admin('payout.reveal', { id: method.id })).result.details, { name: 'Riya S', number: '9812345678' });
   ok(await owner.admin('payout.review', { id: method.id, approve: true }));
 

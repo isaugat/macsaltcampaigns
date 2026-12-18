@@ -26,9 +26,9 @@ if (!existsSync(dbPath)) {
   throw new Error('Local database missing. Run: python3 scripts/db.py migrate');
 }
 const DB = localD1(new DatabaseSync(dbPath));
-// Local-only keys, kept beside the ignored database so sessions and saved payout details survive a restart.
+// Local-only keys, kept beside the ignored database so sessions survive a restart.
 if (!existsSync(secretsPath)) {
-  writeFileSync(secretsPath, JSON.stringify({ AUTH_SECRET: randomBytes(48).toString('hex'), PAYOUT_KEY: randomBytes(32).toString('base64') }), { mode: 0o600 });
+  writeFileSync(secretsPath, JSON.stringify({ AUTH_SECRET: randomBytes(48).toString('hex') }), { mode: 0o600 });
 }
 const secrets = JSON.parse(readFileSync(secretsPath, 'utf8'));
 // Without Gmail set up, this loopback-only server prints codes in its terminal. The Worker has no such path.

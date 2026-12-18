@@ -65,9 +65,9 @@ class DatabaseRules(unittest.TestCase):
 
     def destination(self):
         self.db.execute(
-            "INSERT INTO payout_destinations(id,user_id,method,masked_label,encrypted_details,"
+            "INSERT INTO payout_destinations(id,user_id,method,masked_label,details,"
             "key_version,verified_at) VALUES (?,?,?,?,?,?,?)",
-            ("wallet", "creator", "esewa", "eSewa ••1234", b"encrypted-data-long-enough", "v1", NOW),
+            ("wallet", "creator", "esewa", "eSewa ••1234", '{"number": "9800001234"}', "plain", NOW),
         )
 
     def balance(self):

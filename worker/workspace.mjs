@@ -47,25 +47,6 @@ const audit = (db, user, action, type, entityId, text) => db.q(
   'INSERT INTO admin_audit_events(id,actor_admin_id,action,entity_type,entity_id,details_json) VALUES (?,?,?,?,?,?)',
   newId(), user.id, action, type, entityId, JSON.stringify({ text }));
 
-async function payoutKey(env) {
-  const bytes = Uint8Array.from(atob(env.PAYOUT_KEY || ''), c => c.charCodeAt(0));
-  if (bytes.length !== 32) throw new Error('PAYOUT_KEY must be 32 bytes in base64');
-  return crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
-}
-const binding = (id, userId) => new TextEncoder().encode(`${id}:${userId}`);
-async function encryptDetails(env, id, userId, details) {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: binding(id, userId) },
-    await payoutKey(env), new TextEncoder().encode(JSON.stringify(details))));
-  return btoa(String.fromCharCode(...iv, ...sealed));
-}
-async function decryptDetails(env, row) {
-  const bytes = Uint8Array.from(atob(row.encrypted_details), c => c.charCodeAt(0));
-  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12), additionalData: binding(row.id, row.user_id) },
-    await payoutKey(env), bytes.slice(12));
-  return JSON.parse(new TextDecoder().decode(plain));
-}
-
 // ---------- Reads. shortcut: the whole workspace loads in one response, paginate past a few thousand clips.
 
 const SNAPSHOTS = 'SELECT s.id,s.clip_id AS clipId,s.observed_views AS observed,s.eligible_views AS eligible,s.observed_at AS at,s.note,'
@@ -243,12 +224,11 @@ const creatorActions = {
     ]);
     return { id };
   },
-  async 'payout.add'({ db, env, user, input }) {
+  async 'payout.add'({ db, user, input }) {
     const { method, label, details } = validatePayoutMethod(input), id = newId();
     if ((await db.one('SELECT COUNT(*) AS n FROM payout_destinations WHERE user_id=? AND disabled_at IS NULL', user.id)).n >= 5) throw new InputError('Remove a payout method before adding another.');
-    const sealed = await encryptDetails(env, id, user.id, details);
     await db.batch([
-      db.q("INSERT INTO payout_destinations(id,user_id,method,masked_label,encrypted_details,key_version) VALUES (?,?,?,?,?,'v1')", id, user.id, method, label, sealed),
+      db.q("INSERT INTO payout_destinations(id,user_id,method,masked_label,details,key_version) VALUES (?,?,?,?,?,'plain')", id, user.id, method, label, JSON.stringify(details)),
       notifyStaff(db, 'payouts', 'earnings', 'A payout method needs checking', label, 'payouts'),
     ]);
   },
@@ -340,10 +320,10 @@ const adminActions = {
     ]);
     return { credit };
   }],
-  'payout.reveal': ['payouts', async ({ db, env, user, input }) => {
-    const row = await db.one('SELECT id,user_id,method,masked_label,encrypted_details FROM payout_destinations WHERE id=?', String(input.id));
+  'payout.reveal': ['payouts', async ({ db, user, input }) => {
+    const row = await db.one('SELECT id,user_id,method,masked_label,details FROM payout_destinations WHERE id=?', String(input.id));
     if (!row) throw new InputError('Payout method not found.');
-    const details = await decryptDetails(env, row);
+    const details = JSON.parse(row.details);
     await audit(db, user, 'payout.reveal', 'payout_destination', row.id, `Viewed payment details: ${row.masked_label}`).run();
     return { method: row.method, details };
   }],

@@ -18,13 +18,12 @@ npx wrangler login
 npx wrangler d1 create mac-salt-campaign
 ```
 
-Copy the printed `database_id` into `wrangler.jsonc`. Then create the tables and store the three secrets. Wrangler asks for each value, so none of them ends up in a file.
+Copy the printed `database_id` into `wrangler.jsonc`. Then create the tables and store the two secrets. Wrangler asks for each value, so none of them ends up in a file.
 
 ```sh
 npx wrangler d1 migrations apply mac-salt-campaign --remote
 npx wrangler secret put SMTP_APP_PASSWORD
 npx wrangler secret put AUTH_SECRET
-npx wrangler secret put PAYOUT_KEY
 npx wrangler deploy
 ```
 
@@ -32,10 +31,7 @@ npx wrangler deploy
 | --- | --- |
 | `SMTP_APP_PASSWORD` | The new Gmail app password |
 | `AUTH_SECRET` | Output of `openssl rand -hex 48` |
-| `PAYOUT_KEY` | Output of `openssl rand -base64 32` |
 | `SMTP_SENDER` | Optional. A Gmail address to send codes from instead of `macsaltcampaign@gmail.com`. The app password must belong to this account. |
-
-Keep a copy of `PAYOUT_KEY` in a password manager. If it is lost, saved wallet and bank details cannot be read and creators must add them again.
 
 ## Straight after deploying
 

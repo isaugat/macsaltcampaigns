@@ -11,5 +11,5 @@
   "vars": { "OWNER_EMAIL": "macsaltcampaign+admin@gmail.com" },
   // Daily removal of expired enquiries, codes, sessions and rate limits.
   "triggers": { "crons": ["15 20 * * *"] }
-  // Secrets (never in this file): SMTP_APP_PASSWORD, AUTH_SECRET, PAYOUT_KEY. See DEPLOY.md.
+  // Secrets (never in this file): SMTP_APP_PASSWORD, AUTH_SECRET, optional SMTP_SENDER. See DEPLOY.md.
 }
