@@ -44,7 +44,7 @@ test('sends a verification email over TLS using the chosen sender', async () => 
   assert.match(server.seen[1], /^AUTH PLAIN /);
   const auth = atob(server.seen[1].slice('AUTH PLAIN '.length).trim());
   assert.equal(auth, '\0macsaltcampaign@gmail.com\0abcdefghijklmnop');
-  assert.match(server.seen[5], /Subject: Verify your Mac Salt Campaign email/);
+  assert.match(server.seen[5], /Subject: Verify your Salt Clips email/);
   assert.match(server.seen[5], /To: <creator@example.com>/);
   assert.ok(!server.seen[5].includes('012345'));
   const parts = server.seen[5].split(/\r\n--msc-[^\r\n]+/).slice(1, 3).map(p => p.trim().split('\r\n\r\n'));
@@ -60,7 +60,7 @@ test('a deployment can send from another Gmail account', async () => {
   });
   assert.equal(atob(server.seen[1].slice('AUTH PLAIN '.length).trim()), '\0other@example.com\0abcdefghijklmnop');
   assert.equal(server.seen[2], 'MAIL FROM:<other@example.com>\r\n');
-  assert.match(server.seen[5], /From: Mac Salt Campaign <other@example.com>/);
+  assert.match(server.seen[5], /From: Salt Clips <other@example.com>/);
 });
 
 test('clip emails escape staff text and encode the subject', () => {

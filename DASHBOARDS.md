@@ -5,8 +5,8 @@ Both workspaces use the live API in `worker/workspace.mjs`. Accounts, roles and 
 ## The flow
 
 1. Staff create a campaign with a brief, platforms, dates, rate, clip maximum, budget and view check interval.
-2. A creator adds a social profile, joins the campaign, posts a clip and submits its link.
-3. Staff approve the clip or ask for changes with a reason. Approval locks the rate and clip maximum and verifies the social profile.
+2. A creator adds a social profile and gets a `SALT-` code to put in its bio. Staff open the profile, find the code and verify it (Review & view checks › Profiles to verify). Clips can only be submitted from verified profiles. A declined profile can ask for a new check, which gives a new code.
+3. The creator joins the campaign, posts a clip and submits its link. Staff approve it or ask for changes with a reason. Approval locks the rate and clip maximum.
 4. Staff open the post and enter the full cumulative count. The creator is credited for new eligible views, within the clip maximum and campaign budget.
 5. The creator adds a payout method, staff verify it, and the creator requests a withdrawal of Rs 1,000 or more. The amount is held at once.
 6. Staff start processing it, send the money from their own account, then record the reference. Declining or failing returns the money.

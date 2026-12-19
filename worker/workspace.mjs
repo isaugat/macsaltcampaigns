@@ -10,6 +10,8 @@ const MAX_BODY_BYTES = 100_000;
 const DAY = 86400;
 const PREFERENCES = ['campaigns', 'clips', 'earnings', 'support'];
 const newId = () => crypto.randomUUID();
+// Letters and digits that are hard to mix up when typed into a bio.
+const bioCode = () => 'SALT-' + Array.from(crypto.getRandomValues(new Uint8Array(6)), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
 const list = value => value ? value.split(',') : [];
 const rupees = paisa => `Rs ${(paisa / 100).toLocaleString('en-US')}`;
 
@@ -55,7 +57,7 @@ const SNAPSHOTS = 'SELECT s.id,s.clip_id AS clipId,s.observed_views AS observed,
   + '(SELECT view_snapshot_id,SUM(amount_paisa) AS credit FROM earnings_ledger WHERE view_snapshot_id IS NOT NULL GROUP BY view_snapshot_id) e '
   + 'ON e.view_snapshot_id=s.id';
 const SNAPSHOT_ORDER = ' ORDER BY s.observed_at,s.recorded_at,s.rowid';
-const CAMPAIGN_FIELDS = 'c.id,b.name AS brand,c.title,c.category,c.campaign_type AS type,c.status,c.brief,c.content_requirements AS rules,'
+const CAMPAIGN_FIELDS = 'c.id,b.name AS brand,c.title,c.category,c.kind AS type,c.status,c.brief,c.content_requirements AS rules,'
   + "c.source_assets_url AS assets,c.rate_paisa_per_1000 AS rate,c.max_payout_paisa AS cap,c.starts_at AS startsAt,c.ends_at AS endsAt,c.cover AS art,"
   + '(SELECT group_concat(platform) FROM campaign_platforms p WHERE p.campaign_id=c.id) AS platforms';
 const CLIP_FIELDS = 'c.id,c.campaign_id AS campaignId,c.title,c.platform,c.posted_url AS url,c.status,c.submitted_at AS submittedAt,'
@@ -95,7 +97,7 @@ async function creatorState(db, user) {
     db.rows("SELECT campaign_id AS id FROM campaign_memberships WHERE user_id=? AND status='joined'", user.id),
     db.rows(`SELECT ${CLIP_FIELDS} FROM clips c WHERE c.user_id=? ORDER BY c.submitted_at,c.rowid`, user.id),
     db.rows(`${SNAPSHOTS} WHERE c.user_id=?${SNAPSHOT_ORDER}`, user.id),
-    db.rows("SELECT id,platform,handle AS label,profile_url AS url,verification_status='verified' AS verified FROM social_accounts WHERE user_id=? ORDER BY created_at,rowid", user.id),
+    db.rows("SELECT id,platform,handle AS label,profile_url AS url,verification_status='verified' AS verified,verification_status AS status,verification_code AS code FROM social_accounts WHERE user_id=? ORDER BY created_at,rowid", user.id),
     db.one('SELECT available_paisa AS available FROM creator_balances WHERE user_id=?', user.id),
     db.rows('SELECT id,method,masked_label AS label,verified_at IS NOT NULL AS verified FROM payout_destinations WHERE user_id=? AND disabled_at IS NULL ORDER BY created_at,rowid', user.id),
     db.rows('SELECT w.id,w.amount_paisa AS amount,w.status,w.transaction_reference AS reference,w.requested_at AS requestedAt,w.processed_at AS processedAt,w.creator_note AS note,d.masked_label AS label '
@@ -117,7 +119,7 @@ async function adminState(db, user) {
     db.rows(`SELECT ${CAMPAIGN_FIELDS},c.total_budget_paisa AS budget,c.view_check_interval_hours AS interval FROM campaigns c JOIN brands b ON b.id=c.brand_id ORDER BY c.created_at DESC,c.rowid DESC`),
     db.rows("SELECT u.id,u.display_name AS name,u.email,u.city,u.specialty,u.bio,u.avatar,u.created_at AS joinedAt,(SELECT group_concat(campaign_id) FROM campaign_memberships m WHERE m.user_id=u.id AND m.status='joined') AS memberships "
       + "FROM users u WHERE u.status='active' AND (u.id NOT IN (SELECT user_id FROM admin_members) OR u.id IN (SELECT user_id FROM campaign_memberships)) ORDER BY u.created_at DESC"),
-    db.rows("SELECT id,user_id AS creatorId,platform,handle AS label,profile_url AS url,verification_status='verified' AS verified FROM social_accounts ORDER BY created_at,rowid"),
+    db.rows("SELECT id,user_id AS creatorId,platform,handle AS label,profile_url AS url,verification_status='verified' AS verified,verification_status AS status,verification_code AS code FROM social_accounts ORDER BY created_at,rowid"),
     db.rows(`SELECT ${CLIP_FIELDS},c.user_id AS creatorId,(SELECT internal_note FROM clip_reviews r WHERE r.clip_id=c.id ORDER BY r.created_at DESC,r.rowid DESC LIMIT 1) AS reviewNote FROM clips c ORDER BY c.submitted_at,c.rowid`),
     db.rows(SNAPSHOTS + SNAPSHOT_ORDER),
     db.rows("SELECT a.id,json_extract(a.details_json,'$.text') AS text,a.created_at AS at,u.display_name AS actor FROM admin_audit_events a JOIN users u ON u.id=a.actor_admin_id ORDER BY a.created_at DESC,a.rowid DESC LIMIT 200"),
@@ -185,7 +187,16 @@ const creatorActions = {
     const { url, label } = validateSocialProfile(input.platform, input.url);
     if (await db.one("SELECT 1 AS taken FROM social_accounts WHERE profile_url=? AND user_id<>? AND verification_status='verified'", url, user.id)) throw new InputError('This profile is already verified by another creator. Contact support if it is yours.');
     if ((await db.one('SELECT COUNT(*) AS n FROM social_accounts WHERE user_id=?', user.id)).n >= 20) throw new InputError('Remove a profile before adding another.');
-    await db.q('INSERT INTO social_accounts(id,user_id,platform,handle,profile_url) VALUES (?,?,?,?,?)', newId(), user.id, input.platform, label, url).run();
+    await db.batch([
+      db.q('INSERT INTO social_accounts(id,user_id,platform,handle,profile_url,verification_code) VALUES (?,?,?,?,?,?)', newId(), user.id, input.platform, label, url, bioCode()),
+      notifyStaff(db, 'review', 'clips', 'A social profile needs checking', label, 'reviews'),
+    ]);
+  },
+  async 'social.recheck'({ db, user, input }) {
+    // A declined profile gets a fresh code and goes back in the queue.
+    const row = await db.one("UPDATE social_accounts SET verification_status='pending',verification_code=?,updated_at=unixepoch() WHERE id=? AND user_id=? AND verification_status='rejected' RETURNING handle", bioCode(), String(input.id), user.id);
+    if (!row) throw new InputError('This profile is not waiting for a new check.');
+    await notifyStaff(db, 'review', 'clips', 'A social profile needs checking', row.handle, 'reviews').run();
   },
   async 'social.remove'({ db, user, input }) {
     const removed = await db.one('DELETE FROM social_accounts WHERE id=? AND user_id=? AND id NOT IN (SELECT social_account_id FROM clips) RETURNING id', String(input.id), user.id);
@@ -202,8 +213,9 @@ const creatorActions = {
     const title = cleanText(input.title, 3, 180, 'Title');
     const revision = input.id ? await db.one("SELECT id,campaign_id FROM clips WHERE id=? AND user_id=? AND status='rejected'", String(input.id), user.id) : null;
     if (input.id && !revision) throw new InputError('Only a clip needing changes can be resubmitted.');
-    const account = await db.one('SELECT id,platform,handle FROM social_accounts WHERE id=? AND user_id=?', String(input.accountId), user.id);
+    const account = await db.one('SELECT id,platform,handle,verification_status AS status FROM social_accounts WHERE id=? AND user_id=?', String(input.accountId), user.id);
     if (!account) throw new InputError('Choose the social account you posted from.');
+    if (account.status !== 'verified') throw new InputError(`Verify ${account.handle} first: add your code to its bio under Social accounts.`);
     const campaign = await db.one("SELECT c.id FROM campaigns c JOIN campaign_memberships m ON m.campaign_id=c.id AND m.user_id=? AND m.status='joined' "
       + "JOIN campaign_platforms p ON p.campaign_id=c.id AND p.platform=? WHERE c.id=? AND c.status='published' AND c.starts_at<=? AND c.ends_at>?",
     user.id, account.platform, revision?.campaign_id ?? String(input.campaignId), now, now);
@@ -268,12 +280,14 @@ const adminActions = {
     const brand = await db.one('SELECT id FROM brands WHERE name=? COLLATE NOCASE', c.brand);
     const id = existing?.id ?? newId(), brandId = brand?.id ?? newId();
     const publishedAt = existing?.published_at ?? (c.status === 'published' ? now : null);
-    const values = [brandId, c.title, c.category, c.type, c.status, c.brief, c.rules, c.assets, c.rate, c.cap, c.budget, c.interval, c.startsAt, c.endsAt, c.art, publishedAt];
+    // campaign_type only knows the first three types; kind holds the real one (migration 0008).
+    const legacyType = ['ugc', 'sound'].includes(c.type) ? c.type : 'clipping';
+    const values = [brandId, c.title, c.category, legacyType, c.status, c.brief, c.rules, c.assets, c.rate, c.cap, c.budget, c.interval, c.startsAt, c.endsAt, c.art, publishedAt, c.type];
     const slug = `${c.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 80)}-${id.slice(0, 8)}`;
     await db.batch([
       !brand && db.q('INSERT INTO brands(id,name) VALUES (?,?)', brandId, c.brand),
-      existing ? db.q('UPDATE campaigns SET brand_id=?,title=?,category=?,campaign_type=?,status=?,brief=?,content_requirements=?,source_assets_url=?,rate_paisa_per_1000=?,max_payout_paisa=?,total_budget_paisa=?,view_check_interval_hours=?,starts_at=?,ends_at=?,cover=?,published_at=?,updated_at=unixepoch() WHERE id=?', ...values, id)
-        : db.q('INSERT INTO campaigns(brand_id,title,category,campaign_type,status,brief,content_requirements,source_assets_url,rate_paisa_per_1000,max_payout_paisa,total_budget_paisa,view_check_interval_hours,starts_at,ends_at,cover,published_at,id,slug) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', ...values, id, slug),
+      existing ? db.q('UPDATE campaigns SET brand_id=?,title=?,category=?,campaign_type=?,status=?,brief=?,content_requirements=?,source_assets_url=?,rate_paisa_per_1000=?,max_payout_paisa=?,total_budget_paisa=?,view_check_interval_hours=?,starts_at=?,ends_at=?,cover=?,published_at=?,kind=?,updated_at=unixepoch() WHERE id=?', ...values, id)
+        : db.q('INSERT INTO campaigns(brand_id,title,category,campaign_type,status,brief,content_requirements,source_assets_url,rate_paisa_per_1000,max_payout_paisa,total_budget_paisa,view_check_interval_hours,starts_at,ends_at,cover,published_at,kind,id,slug) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', ...values, id, slug),
       db.q('INSERT OR IGNORE INTO campaign_platforms(campaign_id,platform) SELECT ?,value FROM json_each(?)', id, platforms),
       db.q('DELETE FROM campaign_platforms WHERE campaign_id=? AND platform NOT IN (SELECT value FROM json_each(?))', id, platforms),
       audit(db, user, existing ? 'campaign.update' : 'campaign.create', 'campaign', id, `${existing ? 'Updated' : 'Created'} campaign: ${c.title} · ${c.status}`),
@@ -293,13 +307,23 @@ const adminActions = {
       approve ? db.q("UPDATE clips SET status='approved',approved_rate_paisa_per_1000=?,approved_cap_paisa=?,approved_at=?,reviewed_at=?,updated_at=? WHERE id=?", clip.rate, clip.cap, now, now, now, clip.id)
         : db.q("UPDATE clips SET status='rejected',reviewed_at=?,updated_at=? WHERE id=?", now, now, clip.id),
       db.q('INSERT INTO clip_reviews(id,clip_id,reviewer_admin_id,decision,reason_code,internal_note,creator_feedback) VALUES (?,?,?,?,?,?,?)', newId(), clip.id, user.id, approve ? 'approve' : 'reject', approve ? null : 'changes_requested', approve ? note || null : null, approve ? null : note),
-      // The reviewer confirms the post came from the claimed profile before approving.
-      approve && db.q("UPDATE social_accounts SET verification_status='verified',verified_at=COALESCE(verified_at,?),updated_at=? WHERE id=?", now, now, clip.social_account_id),
       audit(db, user, 'clip.review', 'clip', clip.id, `${approve ? 'Approved' : 'Requested changes for'}: ${clip.title}`),
       notifyCreator(db, clip.user_id, 'clips', approve ? 'Your clip was approved' : 'Your clip needs changes', clip.title, 'clips'),
     ]);
     // The creator's "Clip status" preference covers both the in-app notice and this email.
     if (clip.wants) await mail(clip.email, clipDecisionEmail({ approved: approve, name: clip.name, clipTitle: clip.title, campaign: clip.campaign, feedback: note, site }));
+  }],
+  'social.review': ['review', async ({ db, user, input }) => {
+    const row = await db.one("SELECT id,user_id,handle,profile_url FROM social_accounts WHERE id=? AND verification_status='pending'", String(input.id));
+    if (!row) throw new InputError('This profile was already checked.');
+    if (row.user_id === user.id) throw new InputError('Another team member must check your own profile.');
+    const approve = input.approve === true;
+    if (approve && await db.one("SELECT 1 AS taken FROM social_accounts WHERE profile_url=? AND id<>? AND verification_status='verified'", row.profile_url, row.id)) throw new InputError('Another creator already verified this profile.');
+    await db.batch([
+      db.q(`UPDATE social_accounts SET verification_status=?,verified_at=${approve ? 'unixepoch()' : 'NULL'},updated_at=unixepoch() WHERE id=?`, approve ? 'verified' : 'rejected', row.id),
+      audit(db, user, 'social.review', 'social_account', row.id, `${approve ? 'Verified' : 'Declined'} social profile: ${row.handle}`),
+      notifyCreator(db, row.user_id, 'clips', approve ? 'Your social profile is verified' : 'We couldn’t find your code', approve ? `${row.handle} is ready for clips.` : `Add the code to the bio of ${row.handle}, then ask for a new check.`, 'socials'),
+    ]);
   }],
   'clip.check': ['review', async ({ db, user, input }) => {
     const clip = await db.one('SELECT c.id,c.user_id,c.title,c.status,c.approved_at,c.approved_rate_paisa_per_1000 AS rate,c.approved_cap_paisa AS cap,k.id AS campaign_id,k.total_budget_paisa AS budget FROM clips c JOIN campaigns k ON k.id=c.campaign_id WHERE c.id=?', String(input.id));
@@ -381,7 +405,7 @@ const adminActions = {
     if (person.id === user.id) throw new InputError('Another owner must change your role.');
     await db.batch([
       role === 'none' ? db.q('UPDATE admin_members SET disabled_at=unixepoch() WHERE user_id=?', person.id)
-        : db.q('INSERT INTO admin_members(user_id,role,invited_by_user_id) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET role=excluded.role,disabled_at=NULL', person.id, role, user.id),
+        : db.q("INSERT INTO admin_members(user_id,role,invited_by_user_id,title) VALUES (?,?,?,'Salt Clips team') ON CONFLICT(user_id) DO UPDATE SET role=excluded.role,disabled_at=NULL", person.id, role, user.id),
       audit(db, user, 'team.save', 'admin_member', person.id, role === 'none' ? `Removed team access for ${person.name}` : `${person.name} is now ${ROLE_DETAILS[role].title}`),
     ]);
   }],
@@ -402,7 +426,7 @@ async function saveInquiry(request, env, db) {
 }
 async function publicCampaigns(db) {
   const now = nowSeconds();
-  return json({ campaigns: splitPlatforms(await db.rows('SELECT p.title,p.brand_name AS brand,p.category,p.campaign_type AS type,p.rate_paisa_per_1000 AS rate,p.max_payout_paisa AS cap,c.cover AS art,'
+  return json({ campaigns: splitPlatforms(await db.rows('SELECT p.title,p.brand_name AS brand,p.category,c.kind AS type,p.rate_paisa_per_1000 AS rate,p.max_payout_paisa AS cap,c.cover AS art,'
     + '(SELECT group_concat(platform) FROM campaign_platforms x WHERE x.campaign_id=p.id) AS platforms FROM public_campaigns p JOIN campaigns c ON c.id=p.id '
     + 'WHERE p.starts_at<=? AND p.ends_at>? ORDER BY p.published_at DESC LIMIT 6', now, now)) });
 }

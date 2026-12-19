@@ -1,4 +1,4 @@
-/** Local Mac Salt preview: one loopback server, SQLite, the real signup UI, and Gmail SMTP. */
+/** Local Salt Clips preview: one loopback server, SQLite, the real signup UI, and Gmail SMTP. */
 import http from 'node:http';
 import tls from 'node:tls';
 import { randomBytes } from 'node:crypto';
@@ -57,7 +57,7 @@ async function readBody(request, limit = 100_000) {
 
 function setupHtml(message = '') {
   const escaped = message.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mac Salt local email setup</title><style>body{font:16px/1.5 system-ui;background:#f7f5f0;color:#15131a;margin:0;padding:30px}main{max-width:520px;margin:7vh auto;background:white;border:1px solid #e6e1d8;border-radius:20px;padding:32px}h1{margin:0 0 12px}label{display:grid;gap:8px;margin:24px 0}input{font:inherit;padding:12px;border:1px solid #aaa;border-radius:9px;width:100%;box-sizing:border-box}button{background:#ff5c7a;border:0;border-radius:9px;padding:13px 20px;font:700 16px system-ui;cursor:pointer}p.note{background:#fff0f2;padding:12px;border-radius:9px}</style><main><h1>Local email setup</h1><p>Enter the Google app password for macsaltcampaign@gmail.com. It stays in this preview process's memory and is cleared when the server stops.</p>${escaped ? `<p class="note" role="status">${escaped}</p>` : ''}<form method="post" action="/__local_setup"><input type="hidden" name="token" value="${setupToken}"><label>Google app password<input name="appPassword" type="password" autocomplete="off" required minlength="16" maxlength="32"></label><button type="submit">Enable local email</button></form><p>After setup, use the normal <a href="/signup.html">signup screen</a> for both accounts.</p></main></html>`;
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Salt Clips local email setup</title><style>body{font:16px/1.5 system-ui;background:#f7f5f0;color:#15131a;margin:0;padding:30px}main{max-width:520px;margin:7vh auto;background:white;border:1px solid #e6e1d8;border-radius:20px;padding:32px}h1{margin:0 0 12px}label{display:grid;gap:8px;margin:24px 0}input{font:inherit;padding:12px;border:1px solid #aaa;border-radius:9px;width:100%;box-sizing:border-box}button{background:#ff5c7a;border:0;border-radius:9px;padding:13px 20px;font:700 16px system-ui;cursor:pointer}p.note{background:#fff0f2;padding:12px;border-radius:9px}</style><main><h1>Local email setup</h1><p>Enter the Google app password for macsaltcampaign@gmail.com. It stays in this preview process's memory and is cleared when the server stops.</p>${escaped ? `<p class="note" role="status">${escaped}</p>` : ''}<form method="post" action="/__local_setup"><input type="hidden" name="token" value="${setupToken}"><label>Google app password<input name="appPassword" type="password" autocomplete="off" required minlength="16" maxlength="32"></label><button type="submit">Enable local email</button></form><p>After setup, use the normal <a href="/signup.html">signup screen</a> for both accounts.</p></main></html>`;
 }
 
 async function sendResponse(response, nodeResponse) {
@@ -118,7 +118,7 @@ http.createServer((request, response) => {
     response.end('Local preview error');
   });
 }).listen(port, host, () => {
-  console.log(`Mac Salt Campaign: http://${host}:${port}/`);
+  console.log(`Salt Clips: http://${host}:${port}/`);
   console.log(`Sign up as ${ownerEmail} first: that account becomes the owner.`);
   console.log('Email codes are printed here until Gmail is set up.');
   console.log(`Optional local email setup: http://${host}:${port}/__local_setup`);

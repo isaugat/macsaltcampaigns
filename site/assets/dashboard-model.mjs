@@ -1,4 +1,5 @@
 // Campaign, clip and earnings rules shared by the browser and the Worker.
+export const CAMPAIGN_TYPES = { clipping:'Clipping', ugc:'Original UGC', sound:'Sound campaign', logo:'Logo campaign', theme_page:'Theme page campaign' };
 export class InputError extends Error {}
 export const PLATFORMS = { tiktok: 'TikTok', instagram: 'Instagram Reels', youtube: 'YouTube Shorts', facebook: 'Facebook' };
 export const nowSeconds = () => Math.floor(Date.now() / 1000);
@@ -69,7 +70,7 @@ export function validateCampaign(input) {
   return {
     title: cleanText(input.title,3,180,'Title'), brand: cleanText(input.brand,2,160,'Brand name'), category: cleanText(input.category,2,80,'Category'),
     brief: cleanText(input.brief,1,20000,'Brief'), rules: cleanText(input.rules,1,4000,'Content requirements'),
-    type: oneOf(input.type,['clipping','ugc','sound'],'campaign type'), status: oneOf(input.status,['draft','published','paused','ended','archived'],'status'),
+    type: oneOf(input.type,Object.keys(CAMPAIGN_TYPES),'campaign type'), status: oneOf(input.status,['draft','published','paused','ended','archived'],'status'),
     art: oneOf(input.art,['energy','podcast','music'],'cover'), assets: input.assets ? httpsUrl(input.assets,'Source assets must use an HTTPS link.').href : null,
     platforms, rate, cap, budget, interval, startsAt, endsAt,
   };

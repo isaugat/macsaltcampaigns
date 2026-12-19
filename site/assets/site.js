@@ -34,7 +34,7 @@
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
       });
       result = await response.json();
-    } catch { throw new Error('Could not reach Mac Salt Campaign. Check your connection and try again.'); }
+    } catch { throw new Error('Could not reach Salt Clips. Check your connection and try again.'); }
     if (!response.ok) throw new Error(result.error || 'Please try again later.');
     return result;
   };
@@ -67,7 +67,7 @@
 
   const campaignGrid = qs('#campaign-grid');
   if (campaignGrid) {
-    const types = { clipping: 'Clipping', ugc: 'Original UGC', sound: 'Sound campaign' };
+    const types = { clipping: 'Clipping', ugc: 'Original UGC', sound: 'Sound campaign', logo: 'Logo campaign', theme_page: 'Theme page campaign' };
     const platforms = { tiktok: 'TikTok', instagram: 'Reels', youtube: 'Shorts', facebook: 'Facebook' };
     const rupees = (paisa) => `Rs ${(paisa / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
     // The sample cards stay, with their label, until a real campaign is live.

@@ -205,7 +205,7 @@ async function verifySignup(request, env, connectSocket, ctx) {
   if (!user || user.status !== 'active') return json({ error: 'Account unavailable' }, 403);
   // The first owner is created once, from a verified inbox. Later members are added on the Team page.
   if (env.OWNER_EMAIL && user.email.toLowerCase() === env.OWNER_EMAIL.toLowerCase()) {
-    await env.DB.prepare("INSERT INTO admin_members(user_id,role) SELECT ?,'owner' WHERE NOT EXISTS (SELECT 1 FROM admin_members)").bind(user.id).run();
+    await env.DB.prepare("INSERT INTO admin_members(user_id,role,title) SELECT ?,'owner','Salt Clips team' WHERE NOT EXISTS (SELECT 1 FROM admin_members)").bind(user.id).run();
   }
   await mailer(env, connectSocket, ctx)(user.email, welcomeEmail({ name: user.display_name, site: new URL(request.url).origin }));
   return issueSession(request, env, user, now);

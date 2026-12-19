@@ -7,8 +7,8 @@ const TIMEOUT_MS = 15_000;
 const encoder = new TextEncoder();
 
 const SUBJECTS = Object.freeze({
-  verify_email: 'Verify your Mac Salt Campaign email',
-  reset_access: 'Reset your Mac Salt Campaign password',
+  verify_email: 'Verify your Salt Clips email',
+  reset_access: 'Reset your Salt Clips password',
 });
 
 function base64(value) {
@@ -33,7 +33,7 @@ export function brandedHtml({ preheader, eyebrow, headline, intro, block = '', n
 <body style="margin:0;padding:0;background:#F7F5F0"><div style="display:none;max-height:0;overflow:hidden">${esc(preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F7F5F0"><tr><td align="center" style="padding:28px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#FFFFFF;border-radius:28px">
-<tr><td style="padding:24px 32px 16px;${font};font-size:20px;font-weight:800;color:#15131A">mac salt <span style="font-size:10px;letter-spacing:3px;color:#B8304F">CAMPAIGN</span></td></tr>
+<tr><td style="padding:24px 32px 16px;${font};font-size:20px;font-weight:800;color:#15131A">salt <span style="font-size:10px;letter-spacing:3px;color:#B8304F">CLIPS</span></td></tr>
 <tr><td style="padding:0 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${hero};border-radius:22px"><tr><td style="padding:26px 28px;${font};color:#15131A">
 <div style="font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase">${esc(eyebrow)}</div>
 <div style="margin-top:8px;font-size:36px;line-height:1;font-weight:800;letter-spacing:-1px;text-transform:uppercase">${esc(headline)}</div></td></tr></table></td></tr>
@@ -61,15 +61,15 @@ export function clipDecisionEmail({ approved, name, clipTitle, campaign, feedbac
   return approved ? {
     subject: `Your clip for ${campaign} is approved`,
     text: `${hi}your clip "${clipTitle}" for ${campaign} passed review. Its verified views now count towards your earnings.\n\nKeep the clip public. Earnings update on your dashboard as views are verified.\n\n${cta.url}\n`,
-    html: brandedHtml({ preheader: 'It now counts towards your earnings.', eyebrow: 'Clip approved', headline: 'Your clip is in.', intro: `${hi}your clip passed review, and its verified views now earn at the campaign rate.`, block: factRows([['Campaign', campaign], ['Clip', clipTitle]]), cta, note: 'Keep the clip public. Earnings update on your dashboard as views are verified.', why: 'You’re getting this because you have a Mac Salt Campaign account.' }),
+    html: brandedHtml({ preheader: 'It now counts towards your earnings.', eyebrow: 'Clip approved', headline: 'Your clip is in.', intro: `${hi}your clip passed review, and its verified views now earn at the campaign rate.`, block: factRows([['Campaign', campaign], ['Clip', clipTitle]]), cta, note: 'Keep the clip public. Earnings update on your dashboard as views are verified.', why: 'You’re getting this because you have a Salt Clips account.' }),
   } : {
     subject: `Your clip for ${campaign} wasn’t approved yet`,
     text: `${hi}your clip "${clipTitle}" for ${campaign} wasn't approved yet.\n\nFeedback from our team:\n${feedback}\n\nPost the revised clip, then submit its new link from your dashboard:\n${cta.url}\n`,
-    html: brandedHtml({ preheader: 'Fix it and resubmit from your dashboard.', eyebrow: 'A quick fix needed', headline: 'Almost there.', hero: '#FFC2CC', intro: `${hi}your clip for ${campaign} wasn’t approved yet. Here’s what to change:`, block: box(`<div style="font-size:12px;font-weight:600;letter-spacing:2px;color:#B8304F">FEEDBACK FROM OUR TEAM</div><div style="margin-top:6px;font-size:15px;line-height:1.55;white-space:pre-line">${esc(feedback)}</div>`), cta, note: 'Post the revised clip, then submit its new link. Views count once it’s approved.', why: 'You’re getting this because you have a Mac Salt Campaign account.' }),
+    html: brandedHtml({ preheader: 'Fix it and resubmit from your dashboard.', eyebrow: 'A quick fix needed', headline: 'Almost there.', hero: '#FFC2CC', intro: `${hi}your clip for ${campaign} wasn’t approved yet. Here’s what to change:`, block: box(`<div style="font-size:12px;font-weight:600;letter-spacing:2px;color:#B8304F">FEEDBACK FROM OUR TEAM</div><div style="margin-top:6px;font-size:15px;line-height:1.55;white-space:pre-line">${esc(feedback)}</div>`), cta, note: 'Post the revised clip, then submit its new link. Views count once it’s approved.', why: 'You’re getting this because you have a Salt Clips account.' }),
   };
 }
 
-const ACCOUNT = 'You’re getting this because you have a Mac Salt Campaign account.';
+const ACCOUNT = 'You’re getting this because you have a Salt Clips account.';
 const hello = name => name ? `Hi ${name}, ` : '';
 const stepList = items => box(items.map(([title, detail], i) => `<div style="padding:8px 0;font-size:15px"><strong>${i + 1}. ${esc(title)}</strong><br><span style="font-size:14px;color:#5C5865">${esc(detail)}</span></div>`).join(''));
 const amountBox = (label, value) => box(`<div style="font-size:12px;font-weight:600;letter-spacing:2px;color:#15131A">${esc(label.toUpperCase())}</div><div style="margin-top:4px;font-size:40px;font-weight:800">${esc(value)}</div>`, 'background:#FFC2CC');
@@ -78,7 +78,7 @@ export function welcomeEmail({ name, site }) {
   const steps = [['Add your social profile', 'The account you’ll post from.'], ['Join a live campaign', 'Read the brief, make your clip and post it.'], ['Submit the clip link', 'Our team reviews it and adds your verified views.'], ['Withdraw from Rs 1,000', 'Paid to eSewa, Khalti or your bank, normally within 7 days.']];
   const cta = { label: 'Open my dashboard', url: `${site}/dashboard.html` };
   return {
-    subject: 'Welcome to Mac Salt Campaign',
+    subject: 'Welcome to Salt Clips',
     text: `${hello(name)}your account is ready. Here's how your first payout happens:\n\n${steps.map(([t, d], i) => `${i + 1}. ${t}: ${d}`).join('\n')}\n\n${cta.url}\n`,
     html: brandedHtml({ preheader: 'Your account is ready. Here’s how to earn from your first clip.', eyebrow: 'You’re verified', headline: 'Clip it. Post it. Get paid.', intro: `${hello(name)}your account is ready. Here’s how your first payout happens:`, block: stepList(steps), cta, why: ACCOUNT }),
   };
@@ -136,7 +136,7 @@ export function buildMessage({ recipient, sender = VERIFICATION_SENDER, subject,
   const boundary = `msc-${crypto.randomUUID()}`;
   const part = (type, body) => [`--${boundary}`, `Content-Type: ${type}; charset=UTF-8`, 'Content-Transfer-Encoding: base64', '', wrap(body)].join('\r\n');
   return [
-    `From: Mac Salt Campaign <${sender}>`,
+    `From: Salt Clips <${sender}>`,
     `To: <${recipient}>`,
     `Subject: ${header(subject)}`,
     'MIME-Version: 1.0',
@@ -154,7 +154,7 @@ export function buildVerificationMessage({ recipient, code, purpose, sender = VE
   if (!Object.hasOwn(SUBJECTS, purpose)) throw new Error('Invalid verification purpose');
   const copy = CODE_EMAILS[purpose];
   return buildMessage({ recipient, sender, subject: SUBJECTS[purpose],
-    text: `Your Mac Salt Campaign code is ${code}.\n\nIt expires in 10 minutes. If you did not request it, you can ignore this email.\n`,
+    text: `Your Salt Clips code is ${code}.\n\nIt expires in 10 minutes. If you did not request it, you can ignore this email.\n`,
     html: brandedHtml({ ...copy, preheader: `Your code expires in 10 minutes.`, block: codeBox(code) }) });
 }
 
@@ -226,7 +226,7 @@ async function deliver(message, { recipient, sender, smtpAppPassword, connectSoc
 
   try {
     await reply(220, 'greeting');
-    await command('EHLO macsaltcampaign.local', 250, 'greeting');
+    await command('EHLO saltclips.local', 250, 'greeting');
     const password = smtpAppPassword.replace(/\s/g, '');
     await command(`AUTH PLAIN ${base64(`\0${sender}\0${password}`)}`, 235, 'authentication');
     await command(`MAIL FROM:<${sender}>`, 250, 'sender');

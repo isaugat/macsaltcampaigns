@@ -1,4 +1,4 @@
-# Mac Salt Campaign
+# Salt Clips
 
 Beta of a creator clipping platform for Nepal. Staff publish brand campaigns, creators submit links to clips they have posted, staff review the clips and enter verified views, and creators withdraw their earnings in rupees.
 
@@ -37,7 +37,7 @@ MAC_SALT_LOCAL_DB=data/test.sqlite MAC_SALT_LOCAL_PORT=8769 node scripts/local_d
 
 ## Decisions
 
-- **Name:** Mac Salt Campaign. **Design:** the pink version of the root HTML reference, not the colourful "Bright" one. Ink `#15131A`, Pink Salt `#FF5C7A`, Rock Rose `#B8304F`, Blush `#FFC2CC`, Salt `#F7F5F0`. Bricolage Grotesque for headings, Inter for text. The layout takes cues from inmark.ai: large uppercase headings, a floating menu, a ribbon and rounded colour panels.
+- **Name:** Salt Clips. **Design:** the pink version of the root HTML reference, not the colourful "Bright" one. Ink `#15131A`, Pink Salt `#FF5C7A`, Rock Rose `#B8304F`, Blush `#FFC2CC`, Salt `#F7F5F0`. Bricolage Grotesque for headings, Inter for text. The layout takes cues from inmark.ai: large uppercase headings, a floating menu, a ribbon and rounded colour panels.
 - **Money:** creators are paid in NPR. Dollar deals with brands are handled outside the app.
 - **Withdrawals:** Rs 1,000 minimum, normally paid within 7 days. Staff send the money themselves and record the reference.
 - **Brand enquiries:** saved for the team and deleted after 12 months.
@@ -55,7 +55,7 @@ python3 scripts/db.py check
 ## Not in the beta
 
 - Automatic view counts, proof of social account ownership beyond the staff check, and automatic payouts.
-- Most email alerts. Signup and reset codes, welcome, clip approved or rejected, payout method checked, and withdrawal requested, paid or not paid are emailed as branded HTML with a plain-text copy; everything else appears in the app. The other designs are in the Claude Design canvas "Mac Salt Campaign email screens".
+- Most email alerts. Signup and reset codes, welcome, clip approved or rejected, payout method checked, and withdrawal requested, paid or not paid are emailed as branded HTML with a plain-text copy; everything else appears in the app. The other designs are in the Claude Design canvas "Salt Clips email screens".
 - Changing a password or email while logged in (use "Forgot password?"), closing an account from the app, and suspending a creator.
 - Minimum brand budget and platform fee. The site says these are agreed with the brand first.
 - Invoices.

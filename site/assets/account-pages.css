@@ -72,3 +72,4 @@
 .workspace-topbar>p{margin-right:auto}
 .portal-switch{margin-left:0}
 .ws-rows small .bank-icon{vertical-align:-3px;margin-right:5px;color:#B8304F}
+.bio-code{flex-basis:100%;display:flex;flex-direction:column;gap:4px;padding:14px 16px;border:2px dashed #FFC2CC;border-radius:16px;background:#FFF1F3}.bio-code span{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#B8304F}.bio-code strong{font-size:24px;letter-spacing:.08em;color:#15131A;user-select:all}.bio-code small{font-size:14px;color:#5C5865}

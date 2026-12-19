@@ -43,6 +43,11 @@ async function launched() {
   ok(await riya.creator('campaign.join', { id: campaignId }));
   const accountId = ok(await riya.creator('social.add', { platform: 'tiktok', url: 'https://www.tiktok.com/@Riya?x=1' })).state.socialProfiles[0].id;
   const submit = n => riya.creator('clip.submit', { campaignId, accountId, title: `Clip ${n}`, url: tiktok(n) });
+  const pending = ok(await riya.creator()).state.socialProfiles[0];
+  assert.match(pending.code, /^SALT-[A-Z2-9]{6}$/);
+  assert.equal((await submit(0)).status, 400, 'a profile must be verified before clips');
+  assert.equal(ok(await owner.admin()).state.creators.find(c => c.socials.length).socials[0].code, pending.code, 'staff see the code to look for');
+  ok(await owner.admin('social.review', { id: accountId, approve: true }));
   const approved = async n => {
     const id = ok(await submit(n)).state.clips.at(-1).id;
     ok(await owner.admin('clip.review', { id, decision: 'approved', note: 'staff-only-note' }));
@@ -190,4 +195,26 @@ test('brand enquiries reach the inbox, are limited, and expire', async () => {
   raw.exec('UPDATE brand_inquiries SET created_at=1,delete_after=2');
   await cleanup(env);
   assert.equal(raw.prepare('SELECT COUNT(*) AS n FROM brand_inquiries').get().n, 0);
+});
+
+test('logo and theme page campaigns keep their type', async () => {
+  const { owner, call } = await setup().then(async app => ({ ...app, owner: await app.person('owner@example.com', 'Owner') }));
+  for (const type of ['logo', 'theme_page']) ok(await owner.admin('campaign.save', campaign({ title: `A ${type} brief`, type })));
+  assert.deepEqual(ok(await owner.admin()).state.campaigns.map(c => c.type).sort(), ['logo', 'theme_page']);
+  assert.deepEqual((await (await call('/api/campaigns')).json()).campaigns.map(c => c.type).sort(), ['logo', 'theme_page']);
+  assert.equal((await owner.admin('campaign.save', campaign({ type: 'other' }))).status, 400);
+});
+
+test('a declined profile gets a new code and can be checked again', async () => {
+  const app = await setup();
+  const owner = await app.person('owner@example.com', 'Owner'), riya = await app.person('riya@example.com', 'Riya');
+  const first = ok(await riya.creator('social.add', { platform: 'instagram', url: 'https://www.instagram.com/riya.clips' })).state.socialProfiles[0];
+  assert.equal((await riya.admin('social.review', { id: first.id, approve: true })).status, 403, 'creators cannot verify themselves');
+  ok(await owner.admin('social.review', { id: first.id, approve: false }));
+  assert.equal(ok(await riya.creator()).state.socialProfiles[0].status, 'rejected');
+  const again = ok(await riya.creator('social.recheck', { id: first.id })).state.socialProfiles[0];
+  assert.equal(again.status, 'pending');
+  assert.notEqual(again.code, first.code);
+  assert.equal((await owner.admin('social.review', { id: first.id, approve: true })).status, 200);
+  assert.equal((await owner.admin('social.review', { id: first.id, approve: true })).status, 400, 'already checked');
 });

@@ -134,8 +134,8 @@ test('signup code verifies email; password login and reset revoke old sessions',
     }), env, mail.connect);
     assert.equal(response.status, 202);
     assert.equal(mail.messages.length, 3);
-    assert.match(mail.messages[1], /Subject: Welcome to Mac Salt Campaign/, 'welcome email after verification');
-    assert.match(mail.messages[2], /Reset your Mac Salt Campaign password/);
+    assert.match(mail.messages[1], /Subject: Welcome to Salt Clips/, 'welcome email after verification');
+    assert.match(mail.messages[2], /Reset your Salt Clips password/);
     const resetCode = codeFrom(mail.messages[2]);
     response = await handleApi(post('/api/auth/verify-signup', {
       email: 'creator@example.com', code: resetCode,

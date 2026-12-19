@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Send one private SMTP setup test to the Mac Salt Gmail inbox."""
+"""Send one private SMTP setup test to the Salt Clips Gmail inbox."""
 
 import getpass
 import smtplib
@@ -14,10 +14,10 @@ def main():
     if not password:
         raise SystemExit("No app password entered. Nothing was sent.")
     message = EmailMessage()
-    message["From"] = f"Mac Salt Campaign <{SENDER}>"
+    message["From"] = f"Salt Clips <{SENDER}>"
     message["To"] = SENDER
-    message["Subject"] = "Mac Salt Campaign SMTP setup test"
-    message.set_content("This test confirms that Mac Salt Campaign can send through Gmail SMTP. No account was created.\n")
+    message["Subject"] = "Salt Clips SMTP setup test"
+    message.set_content("This test confirms that Salt Clips can send through Gmail SMTP. No account was created.\n")
     try:
         with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=ssl.create_default_context(), timeout=15) as smtp:
             smtp.login(SENDER, password)

@@ -1,6 +1,6 @@
-# Agent handoff: Mac Salt Campaign
+# Agent handoff: Salt Clips
 
-Read `README.md` first. The original design source is the large HTML file in the repository root. It contains two visual versions; **pink is the approved version**. Keep the exact product name **Mac Salt Campaign** unless the owner changes it.
+Read `README.md` first. The original design source is the large HTML file in the repository root. It contains two visual versions; **pink is the approved version**. Keep the exact product name **Salt Clips** unless the owner changes it.
 
 ## Current implementation
 
@@ -12,6 +12,10 @@ Read `README.md` first. The original design source is the large HTML file in the
 - Deployed with `wrangler.jsonc` to https://macsalt.printwithaura.com (custom domain) and https://mac-salt-campaign.aura3dtech.workers.dev. Every page sends noindex (`site/_headers` and a robots meta tag) until the owner launches publicly; remove both then. `DEPLOY.md` has the steps.
 
 ## Owner decisions
+
+- Renamed from Mac Salt Campaign to Salt Clips on 19 December 2026. The Gmail inbox (macsaltcampaign@gmail.com), Instagram handle, Worker and D1 names, cookie and env var names keep the old spelling on purpose.
+- A creator's social profile is verified only when staff find its `SALT-` code in the profile bio (migration 0009). Clips can be submitted only from verified profiles.
+- Campaign types: Clipping, Original UGC, Sound, Logo and Theme page. The type is stored in `campaigns.kind` (migration 0008); `campaign_type` is legacy.
 
 - Creators log in with a password. Email codes are only for signup and password reset.
 - Staff review clips, enter views and send payouts by hand.
